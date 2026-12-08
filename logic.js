@@ -1564,6 +1564,33 @@
     return y;
   }
 
+  /* Sauvegarde coupée (ex. une appli de notes qui s'arrête à 20 000 caractères) :
+     on garde tout ce qui est complet et on referme proprement. Renvoie { obj, cut } ou null. */
+  function repairTruncatedJson(text) {
+    text = String(text || '').trim();
+    try { return { obj: JSON.parse(text), cut: false }; } catch (e) { /* on tente la réparation */ }
+    if (text.charAt(0) !== '{') return null;
+    var stack = [], inStr = false, esc = false, safe = -1, safeStack = null;
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charAt(i);
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === '\\') esc = true;
+        else if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') inStr = true;
+      else if (c === '{' || c === '[') stack.push(c);
+      else if (c === '}' || c === ']') {
+        stack.pop();
+        if (stack.length) { safe = i + 1; safeStack = stack.slice(); }
+      }
+    }
+    if (safe < 0) return null;
+    var close = safeStack.slice().reverse().map(function (b) { return b === '{' ? '}' : ']'; }).join('');
+    try { return { obj: JSON.parse(text.slice(0, safe) + close), cut: true, keptChars: safe, totalChars: text.length }; } catch (e) { return null; }
+  }
+
   function normalizeImported(obj) {
     if (!obj || typeof obj !== 'object') return null;
     var d = emptyData();
@@ -1763,6 +1790,7 @@
     buildChatContents: buildChatContents,
     summarizeForAI: summarizeForAI,
     emptyData: emptyData,
-    normalizeImported: normalizeImported
+    normalizeImported: normalizeImported,
+    repairTruncatedJson: repairTruncatedJson
   };
 });

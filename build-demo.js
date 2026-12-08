@@ -3,7 +3,7 @@ var fs = require('fs'), path = require('path');
 var root = __dirname;
 function read(f) { return fs.readFileSync(path.join(root, f), 'utf8'); }
 var html = read('index.html');
-var bodyInner = html.slice(html.indexOf('<body>') + 6, html.indexOf('<script src="logic.js">')).trim();
+var bodyInner = html.slice(html.indexOf('<body>') + 6, html.indexOf('<script src="version.js">')).trim();
 var out = [
   '<meta charset="utf-8">',
   '<title>Suivi Santé</title>',

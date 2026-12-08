@@ -1473,14 +1473,26 @@
     var exportBox = h('textarea', { readonly: true, id: 's-export', 'aria-label': 'Sauvegarde', style: 'min-height:80px' });
     exportBox.value = JSON.stringify({ taken: data.taken, symptoms: data.symptoms, meds: data.meds, changes: data.changes, pharmacy: data.pharmacy, notes: data.notes, diseases: data.diseases, drugs: data.drugs, oldDrugs: data.oldDrugs, medInfo: data.medInfo, slots: data.slots, pharmacySettings: data.pharmacySettings, settings: { windowHours: data.settings.windowHours } });
     var importBox = h('textarea', { id: 's-import', placeholder: 'Colle ici une sauvegarde à importer', 'aria-label': 'Importer une sauvegarde', style: 'min-height:80px' });
+    var sizeTxt = exportBox.value.length.toLocaleString('fr-FR');
+    var fileInput = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', hidden: true, 'aria-label': 'Choisir un fichier de sauvegarde' });
+    fileInput.addEventListener('change', function () {
+      var f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () { importText(String(rd.result || '')); fileInput.value = ''; };
+      rd.onerror = function () { toast('Impossible de lire ce fichier.'); };
+      rd.readAsText(f, 'utf-8');
+    });
 
     frag.appendChild(h('div', { class: 'card' },
       h('h2', { text: 'Sauvegarde de tes données' }),
       h('p', { class: 'small muted', text: 'Tes données sont uniquement sur ce téléphone : si tu désinstalles l’application ou changes de téléphone, elles sont perdues. Copie ta sauvegarde de temps en temps et colle-la dans une note ou un mail à toi-même.' }),
       exportBox,
+      h('p', { class: 'small muted', text: 'Ta sauvegarde fait ' + sizeTxt + ' caractères. Certaines applis (notes, messagerie, clavier) coupent les longs textes : le plus sûr est de l’enregistrer dans un fichier.' }),
+      h('button', { class: 'btn primary block', type: 'button', text: 'Enregistrer dans un fichier', onclick: function () { saveBackupFile(exportBox.value); } }),
       h('div', { style: 'height:10px' }),
       h('button', {
-        class: 'btn block', type: 'button', text: 'Copier la sauvegarde', onclick: function () {
+        class: 'btn block', type: 'button', text: 'Copier la sauvegarde (texte)', onclick: function () {
           exportBox.focus(); exportBox.select();
           var done = function () { toast('Sauvegarde copiée.'); };
           if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1495,24 +1507,10 @@
       h('div', { style: 'height:16px' }),
       importBox,
       h('div', { style: 'height:10px' }),
-      h('button', {
-        class: 'btn block', type: 'button', text: 'Importer (ajoute ce qui manque)', onclick: function () {
-          var parsed;
-          try { parsed = JSON.parse(importBox.value); } catch (e) { toast('Ce texte n’est pas une sauvegarde valide.'); return; }
-          var d = L.normalizeImported(parsed);
-          if (!d) { toast('Ce texte n’est pas une sauvegarde valide.'); return; }
-          var added = 0;
-          ['symptoms', 'meds', 'changes', 'pharmacy', 'notes', 'diseases', 'drugs', 'oldDrugs', 'taken'].forEach(function (k) {
-            var have = {};
-            data[k].forEach(function (x) { have[x.id] = 1; });
-            d[k].forEach(function (x) { if (!have[x.id]) { data[k].push(x); added++; } });
-          });
-          save();
-          toast(added + ' entrée(s) ajoutée(s).');
-          importBox.value = '';
-          render();
-        }
-      })));
+      h('button', { class: 'btn block', type: 'button', text: 'Importer (ajoute ce qui manque)', onclick: function () { importText(importBox.value); } }),
+      h('div', { style: 'height:10px' }),
+      h('button', { class: 'btn block', type: 'button', text: 'Importer depuis un fichier', onclick: function () { fileInput.click(); } }),
+      fileInput));
 
     frag.appendChild(h('div', { class: 'card' },
       h('h2', { text: 'Effacer' }),
@@ -1527,6 +1525,9 @@
       })));
 
     frag.appendChild(h('p', { class: 'small muted', style: 'text-align:center', text: 'Carnet de suivi personnel : ce n’est pas un dispositif médical et il ne remplace pas l’avis d’un professionnel de santé.' }));
+    var B = window.APP_BUILD || {};
+    frag.appendChild(h('p', { class: 'small muted', style: 'text-align:center', id: 'app-version',
+      text: B.n ? 'Version n° ' + B.n + (B.date ? ' · compilée le ' + B.date : '') : 'Version de test (pas une APK compilée par GitHub)' }));
     return frag;
   }
 
@@ -1858,6 +1859,58 @@
     if (later) return '';
     var r = L.applyTreatmentChange(data, ch, Date.now());
     return r.action === 'none' ? '' : r.text;
+  }
+
+  /* ---------- Sauvegarde : fichier, et import même d'une sauvegarde coupée ---------- */
+  function importText(text) {
+    var r = L.repairTruncatedJson(text);
+    var d = r && L.normalizeImported(r.obj);
+    if (!d) { toast('Ce texte n’est pas une sauvegarde valide.'); return; }
+    if (r.cut) {
+      var parts = [];
+      [['taken', 'prise(s) validée(s)'], ['symptoms', 'symptôme(s)'], ['meds', 'prise(s) si besoin'], ['changes', 'changement(s) de traitement'], ['pharmacy', 'passage(s) à la pharmacie'], ['notes', 'note(s)'], ['diseases', 'maladie(s)'], ['drugs', 'traitement(s)']].forEach(function (k) {
+        if (d[k[0]].length) parts.push(d[k[0]].length + ' ' + k[1]);
+      });
+      var msg = 'Cette sauvegarde est incomplète : elle a été coupée (' + r.totalChars.toLocaleString('fr-FR') + ' caractères), sans doute par l’appli où elle a été collée.\n\n' +
+        'On peut quand même récupérer ce qui est complet : ' + (parts.join(', ') || 'rien') + '.\n\nLe reste est perdu dans ce texte. Importer ce qui est récupérable ?';
+      if (!window.confirm(msg)) return;
+    }
+    var added = 0;
+    ['symptoms', 'meds', 'changes', 'pharmacy', 'notes', 'diseases', 'drugs', 'oldDrugs', 'taken'].forEach(function (k) {
+      var have = {};
+      data[k].forEach(function (x) { have[x.id] = 1; });
+      d[k].forEach(function (x) { if (!have[x.id]) { data[k].push(x); added++; } });
+    });
+    save();
+    toast(added + ' entrée(s) ajoutée(s).' + (r.cut ? ' (sauvegarde incomplète)' : ''));
+    var box = document.getElementById('s-import'); if (box) box.value = '';
+    render();
+  }
+
+  function backupName() {
+    var d = new Date();
+    return 'suivi-sante-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
+  }
+
+  function saveBackupFile(text) {
+    var name = backupName();
+    if (window.SuiviNotif && window.SuiviNotif.saveFile) {
+      window.SuiviNotif.saveFile(name, text).then(function (res) {
+        toast(res && res.shared ? 'Choisis où l’enregistrer (Drive, Mes fichiers, mail…).' : 'Sauvegarde enregistrée' + (res && res.where ? ' dans ' + res.where : '') + '.');
+      }, function () { downloadFile(name, text); });
+      return;
+    }
+    downloadFile(name, text);
+  }
+
+  function downloadFile(name, text) {
+    try {
+      var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      var a = h('a', { href: url, download: name });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast('Sauvegarde téléchargée : ' + name);
+    } catch (e) { toast('Enregistrement impossible : utilise « Copier la sauvegarde ».'); }
   }
 
   /* Après une prise « si besoin » : stock restant du médicament, s'il est suivi dans Traitements */

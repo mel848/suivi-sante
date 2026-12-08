@@ -86,3 +86,13 @@ je corrigerai.
   Alarmes et rappels, et autorise-les.
 - L'application reprogramme les rappels des 7 prochains jours à chaque ouverture : ouvre-la de temps en temps.
 - L'icône de l'écran d'accueil est ton logo (fichiers dans `resources`).
+
+## Mettre à jour l'application
+1. Sur GitHub, remplace les fichiers modifiés (Add file > Upload files, puis Commit changes).
+   Attention : le fichier de fabrication actif est `.github/workflows/build-apk.yml`.
+   Si `build-apk.yml` a changé, ouvre `.github/workflows/build-apk.yml`, clique sur le crayon,
+   remplace tout son contenu par celui du nouveau `build-apk.yml`, puis Commit changes.
+2. Attends le ✓ vert dans l'onglet Actions, et note le numéro de la version (Releases : « Suivi Santé vNN »).
+3. Sur le téléphone, supprime d'abord les anciens `suivi-sante.apk` de Mes fichiers > Téléchargements,
+   puis télécharge et installe la nouvelle APK **par-dessus** (sans désinstaller : tes données restent).
+4. Ouvre l'appli, va en bas des Réglages : le même numéro (« Version n° NN ») doit s'afficher.

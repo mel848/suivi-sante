@@ -141,7 +141,27 @@
     });
   } catch (e) { /* sans importance */ }
 
+  /* Sauvegarde dans un fichier : Documents/SuiviSante sur le téléphone, puis le menu « Partager » (Drive, Mes fichiers, mail…) */
+  function plugin(name) {
+    try { return C.registerPlugin ? C.registerPlugin(name) : (C.Plugins && C.Plugins[name]); } catch (e) { return null; }
+  }
+  function saveFile(name, text) {
+    var FS = plugin('Filesystem'), SH = plugin('Share');
+    if (!FS) return Promise.reject(new Error('Filesystem absent'));
+    var where = '';
+    return Promise.resolve(FS.writeFile({ path: 'SuiviSante/' + name, data: text, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true }))
+      .then(function (r) { where = 'Documents/SuiviSante'; return r; }, function () {
+        return FS.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+      })
+      .then(function (r) {
+        if (!SH || !r || !r.uri) return { where: where, shared: false };
+        return Promise.resolve(SH.share({ title: name, text: 'Sauvegarde Suivi Santé', url: r.uri, dialogTitle: 'Enregistrer la sauvegarde' }))
+          .then(function () { return { where: where, shared: !where }; }, function () { return { where: where, shared: false }; });
+      });
+  }
+
   window.SuiviNotif = {
+    saveFile: saveFile,
     /* Programme les prochaines notifications (remplace les précédentes) */
     schedule: function (list) {
       var run = function () {

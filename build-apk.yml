@@ -35,6 +35,12 @@ jobs:
         run: |
           mkdir -p www
           cp index.html style.css app.js logic.js native.js images.js www/
+          # Numéro de version visible dans Réglages (en bas) : permet de vérifier que la mise à jour est bien installée
+          echo "window.APP_BUILD = { n: ${{ github.run_number }}, date: '$(TZ=Europe/Paris date '+%d/%m/%Y à %H:%M')' };" > www/version.js
+          grep -q 'version.js' www/index.html || sed -i 's|<script src="logic.js">|<script src="version.js"></script>\n  <script src="logic.js">|' www/index.html
+          # Adresses différentes à chaque version : le téléphone ne peut pas garder d'anciens fichiers en mémoire
+          sed -i -E 's/src="([a-z]+)\.js"/src="\1.js?v=${{ github.run_number }}"/g; s/href="style\.css"/href="style.css?v=${{ github.run_number }}"/' www/index.html
+          grep -n "?v=" www/index.html
 
       - name: Créer le projet Android
         run: npx cap add android
@@ -78,6 +84,6 @@ jobs:
         with:
           tag_name: v${{ github.run_number }}
           name: Suivi Santé v${{ github.run_number }}
-          body: "Télécharge le fichier suivi-sante.apk ci-dessous, puis ouvre-le sur ton téléphone Android."
+          body: "Version n° ${{ github.run_number }}. Télécharge le fichier suivi-sante.apk ci-dessous, puis ouvre-le sur ton téléphone Android. Après l'installation, la même version n° ${{ github.run_number }} doit s'afficher en bas des Réglages de l'appli."
           files: suivi-sante.apk
           make_latest: true

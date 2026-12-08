@@ -399,4 +399,15 @@ t('périmés : boutons Fait / Rappel demain, bannière, prises en retard', funct
   assert.strictEqual(L.lateSlots(D, now).length, 0);
 });
 
+t('sauvegarde coupée : on récupère ce qui est complet', function () {
+  var full = JSON.stringify({ taken: [{ id: 'a', slot: 'morning', day: day(0), ts: day(0) }], symptoms: [{ id: 's1', name: 'Maux de tête', ts: day(-1), note: 'a "b" } ]' }, { id: 's2', name: 'Mal de dos', ts: day(-2) }], drugs: [] });
+  var cut = full.slice(0, full.indexOf('s2') + 5);
+  assert.strictEqual(L.repairTruncatedJson(full).cut, false);
+  var r = L.repairTruncatedJson(cut);
+  assert(r && r.cut);
+  var d = L.normalizeImported(r.obj);
+  assert.strictEqual(d.taken.length, 1); assert.strictEqual(d.symptoms.length, 1); assert.strictEqual(d.symptoms[0].note, 'a "b" } ]');
+  assert.strictEqual(L.repairTruncatedJson('bonjour'), null);
+});
+
 console.log(n + ' groupes de tests réussis');
