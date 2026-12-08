@@ -41,13 +41,14 @@
   D.drugs = [
     drug({ id: 'd-levo', name: 'Levothyrox', strength: '75 µg', action: 'Hormone thyroïdienne', diseaseIds: ['m-thy'], slots: ['morning'],
       steps: [{ until: '', doses: { morning: 1 } }], stock: { count: 90, asOf: at(40, 11) }, sideEffects: KB_DRUGS.levothyrox.sideEffects }),
-    drug({ id: 'd-sert', name: 'Sertraline', strength: '50 mg', action: 'Antidépresseur (ISRS)', diseaseIds: ['m-anx'], slots: ['morning'],
-      steps: [{ until: L.ymd(at(6, 12)), doses: { morning: 0.5 } }, { until: L.ymd(at(-9, 12)), doses: { morning: 1 } }, { until: '', doses: { morning: 1.5 } }],
-      stock: { count: 28, asOf: at(8, 11) }, sideEffects: KB_DRUGS.sertraline.sideEffects, note: 'Augmentation progressive prescrite par le médecin.' }),
+    drug({ id: 'd-sert', name: 'Sertraline', strength: '100 mg', action: 'Antidépresseur (ISRS)', diseaseIds: ['m-anx'], slots: ['noon'],
+      steps: [{ until: '', doses: { noon: 1 } }],
+      stock: { asOf: at(0, 9), lots: [{ id: 'l1', strength: '100 mg', count: 28, expiry: '2028-03' }, { id: 'l2', strength: '50 mg', count: 9, expiry: L.ymd(at(-20, 12)).slice(0, 7) }] },
+      sideEffects: KB_DRUGS.sertraline.sideEffects, note: 'Dose passée de 50 à 100 mg : je finis d’abord les 50 mg.' }),
     drug({ id: 'd-eso', name: 'Ésoméprazole', strength: '20 mg', action: 'Anti-acide (inhibiteur de la pompe à protons)', diseaseIds: ['m-gerd'], slots: ['morning'],
       steps: [{ until: '', doses: { morning: 1 } }], stock: { count: 28, asOf: at(8, 11) }, sideEffects: KB_DRUGS.esomeprazole.sideEffects }),
     drug({ id: 'd-alp', name: 'Alprazolam', strength: '0,25 mg', action: 'Anxiolytique', diseaseIds: ['m-anx'], slots: ['evening'],
-      steps: [{ until: '', doses: { evening: 1 } }], stock: { count: 30, asOf: at(8, 11) }, sideEffects: KB_DRUGS.alprazolam.sideEffects }),
+      steps: [{ until: '', doses: { evening: 1 } }], stock: { asOf: at(8, 11), lots: [{ id: 'a1', strength: '0,25 mg', count: 30, expiry: '' }, { id: 'a2', strength: '0,25 mg', count: 6, expiry: '2026-11' }] }, sideEffects: KB_DRUGS.alprazolam.sideEffects }),
     drug({ id: 'd-mel', name: 'Mélatonine', strength: '1 mg', action: 'Aide au sommeil', diseaseIds: [], slots: ['evening'],
       steps: [{ until: '', doses: { evening: 1 } }], stock: { count: 10, asOf: at(8, 11) }, sideEffects: KB_DRUGS.melatonine.sideEffects }),
     drug({ id: 'd-dol', name: 'Doliprane', strength: '1 g', action: 'Antidouleur', diseaseIds: ['m-mig'], slots: [], steps: [{ until: '', doses: {} }], stock: { count: 16, asOf: at(20, 11) }, sideEffects: KB_DRUGS.doliprane.sideEffects })
@@ -57,6 +58,7 @@
     doliprane: { action: KB_DRUGS.doliprane.action, sideEffects: KB_DRUGS.doliprane.sideEffects }
   };
   D.slots.morning.notify = true; D.slots.morning.time = '08:00'; D.slots.morning.sound = 'carillon';
+  D.slots.noon.enabled = true; D.slots.noon.notify = true; D.slots.noon.time = '12:30'; D.slots.noon.repeats = [10, 30];
   D.slots.evening.notify = true; D.slots.evening.time = '20:30'; D.slots.evening.mode = 'silent';
 
   /* Maux de tête (15) : 8 fois ibuprofène, 7 fois Doliprane */
@@ -92,7 +94,7 @@
   D.changes.push({ id: nid('c'), name: 'Sertraline', ts: at(14, 17, 0), how: 'Début', detail: '25 mg par jour (0,5 comprimé)' });
   D.changes.push({ id: nid('c'), name: 'Sertraline', ts: at(5, 9, 0), how: 'Dose modifiée', detail: 'de 25 mg à 50 mg par jour' });
   D.pharmacy.push({ id: nid('p'), name: 'Passage à la pharmacie', ts: at(40, 11, 0), rx: 'quarterly', items: [{ drugId: 'd-levo', name: 'Levothyrox', qty: 90 }], note: '' });
-  D.pharmacy.push({ id: nid('p'), name: 'Passage à la pharmacie', ts: at(8, 11, 0), rx: 'monthly', items: [{ drugId: 'd-sert', name: 'Sertraline', qty: 28 }, { drugId: 'd-eso', name: 'Ésoméprazole', qty: 28 }, { drugId: 'd-alp', name: 'Alprazolam', qty: 30 }], note: '' });
+  D.pharmacy.push({ id: nid('p'), name: 'Passage à la pharmacie', ts: at(8, 11, 0), rx: 'weekly', items: [{ drugId: 'd-sert', name: 'Sertraline', qty: 28, strength: '100 mg', expiry: '2028-03' }, { drugId: 'd-eso', name: 'Ésoméprazole', qty: 28 }, { drugId: 'd-alp', name: 'Alprazolam', qty: 30 }], note: '' });
 
   /* Prises confirmées (« Fait ») les jours passés : c'est ce qui fait baisser le stock des traitements réguliers */
   D.taken = D.taken || [];
@@ -110,16 +112,16 @@
   window.SuiviNotif = {
     show: function (n, play) {
       var el = document.getElementById('demo-notif');
-      el.querySelector('.t').textContent = n.title;
-      el.querySelector('.b').textContent = n.body;
+      el.querySelector('.t').textContent = n.kind === 'expiry' ? '🗑️ ' + String(n.title).toUpperCase() : n.title;
+      el.querySelector('.b').textContent = n.kind === 'expiry' ? n.body.split(' · ').map(function (p) { return '• ' + p; }).join('\n') + '\n\nÀ rapporter à la pharmacie. Appuie sur « Fait » une fois jetés, ou sur « Rappel demain ».' : n.body;
       el.querySelector('.m').textContent = n.mode === 'sound' ? '🔔 avec son' : '🔕 silencieux';
       el.classList.add('show');
       clearTimeout(window.__nt);
       window.__nt = setTimeout(function () { el.classList.remove('show'); }, 5000);
       var act = el.querySelector('.acts');
       act.textContent = '';
-      if (n.kind === 'slot' && n.extra) {
-        [['fait', 'Fait'], ['reporter', 'Reporter']].forEach(function (a) {
+      if ((n.kind === 'slot' || n.kind === 'expiry') && n.extra) {
+        (n.kind === 'expiry' ? [['fait', 'Fait'], ['demain', 'Rappel demain']] : [['fait', 'Fait'], ['reporter', 'Reporter']]).forEach(function (a) {
           var b = document.createElement('button'); b.type = 'button'; b.textContent = a[1]; b.setAttribute('data-act', a[0]);
           b.addEventListener('click', function () { el.classList.remove('show'); clearTimeout(window.__nt); window.__suiviNotifAction(a[0], n.extra); });
           act.appendChild(b);

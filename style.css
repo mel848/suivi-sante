@@ -201,7 +201,7 @@ label.field { display: block; margin: 0 0 12px; }
 label.field > span.lbl, .field > span.lbl { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
 .field { margin: 0 0 12px; }
 
-input[type="text"], input[type="password"], input[type="datetime-local"], input[type="date"], input[type="time"], input[type="number"], select, textarea {
+input[type="text"], input[type="password"], input[type="datetime-local"], input[type="date"], input[type="month"], input[type="time"], input[type="number"], select, textarea {
   width: 100%; font: inherit; color: var(--ink);
   background: var(--field); border: 1px solid var(--line); border-radius: 12px;
   padding: 11px 12px; min-height: 46px;
@@ -651,7 +651,7 @@ h3.with-ico, .nm.with-ico { display: flex; align-items: center; gap: 10px; min-w
 [data-ambiance="nuit"] .chip { background: rgba(30,40,95,.6); border-color: rgba(120,140,255,.38); border-radius: 99px; }
 [data-ambiance="nuit"] .chip.on { background-image: var(--neon); color: #fff; border-color: transparent; }
 [data-ambiance="nuit"] input[type="text"], [data-ambiance="nuit"] input[type="password"], [data-ambiance="nuit"] input[type="datetime-local"],
-[data-ambiance="nuit"] input[type="date"], [data-ambiance="nuit"] input[type="time"], [data-ambiance="nuit"] input[type="number"],
+[data-ambiance="nuit"] input[type="date"], [data-ambiance="nuit"] input[type="month"], [data-ambiance="nuit"] input[type="time"], [data-ambiance="nuit"] input[type="number"],
 [data-ambiance="nuit"] select, [data-ambiance="nuit"] textarea { background: rgba(10,15,44,.8); border-color: rgba(120,140,255,.35); color: var(--ink); }
 [data-ambiance="nuit"] .msg.ai .bubble { background: linear-gradient(155deg, rgba(60,80,170,.32), rgba(14,20,50,.7)); border-color: rgba(120,140,255,.3); }
 [data-ambiance="nuit"] .ico { background: rgba(90,110,255,.18); border: 1px solid rgba(130,150,255,.4); color: #b4c0ff; box-shadow: 0 0 14px rgba(90,110,255,.25); }
@@ -739,7 +739,7 @@ h3.with-ico, .nm.with-ico { display: flex; align-items: center; gap: 10px; min-w
 [data-ambiance="nuit"] .chip { background: rgba(30,45,120,.4); border: 1px solid rgba(130,160,255,.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 0 10px rgba(80,110,255,.25); }
 [data-ambiance="nuit"] .msg.ai .bubble { background: rgba(20,30,85,.5); background-image: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,0) 50%); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(130,160,255,.5); box-shadow: 0 0 16px rgba(80,110,255,.25); }
 [data-ambiance="nuit"] .send { box-shadow: 0 0 24px rgba(110,130,255,.9); }
-[data-ambiance="nuit"] input[type="text"], [data-ambiance="nuit"] input[type="password"], [data-ambiance="nuit"] input[type="datetime-local"], [data-ambiance="nuit"] input[type="date"],
+[data-ambiance="nuit"] input[type="text"], [data-ambiance="nuit"] input[type="password"], [data-ambiance="nuit"] input[type="datetime-local"], [data-ambiance="nuit"] input[type="date"], [data-ambiance="nuit"] input[type="month"],
 [data-ambiance="nuit"] input[type="time"], [data-ambiance="nuit"] input[type="number"], [data-ambiance="nuit"] select, [data-ambiance="nuit"] textarea {
   background: rgba(8,12,40,.6); border: 1px solid rgba(130,160,255,.5); box-shadow: 0 0 10px rgba(80,110,255,.15) inset;
 }
@@ -861,7 +861,7 @@ h3.with-ico, .nm.with-ico { display: flex; align-items: center; gap: 10px; min-w
 [data-ambiance="nuit"] .chip { background: rgba(24,34,100,.35); border-color: rgba(120,145,230,.3); box-shadow: none; }
 [data-ambiance="nuit"] .msg.ai .bubble { background-color: rgba(14,20,64,.55); border-color: rgba(120,145,230,.26); box-shadow: none; }
 [data-ambiance="nuit"] .send { background-image: linear-gradient(100deg, #2a63c9, #6842c4); box-shadow: 0 0 12px rgba(90,100,230,.55); }
-[data-ambiance="nuit"] input[type="text"], [data-ambiance="nuit"] input[type="password"], [data-ambiance="nuit"] input[type="datetime-local"], [data-ambiance="nuit"] input[type="date"],
+[data-ambiance="nuit"] input[type="text"], [data-ambiance="nuit"] input[type="password"], [data-ambiance="nuit"] input[type="datetime-local"], [data-ambiance="nuit"] input[type="date"], [data-ambiance="nuit"] input[type="month"],
 [data-ambiance="nuit"] input[type="time"], [data-ambiance="nuit"] input[type="number"], [data-ambiance="nuit"] select, [data-ambiance="nuit"] textarea { background: rgba(5,8,30,.7); border-color: rgba(115,140,230,.3); box-shadow: none; }
 [data-ambiance="nuit"] input:focus, [data-ambiance="nuit"] select:focus, [data-ambiance="nuit"] textarea:focus { border-color: #7f98e8; box-shadow: 0 0 8px rgba(100,130,230,.4); }
 [data-ambiance="nuit"] .sheet { background: rgba(7,10,38,.85); border-color: rgba(120,145,230,.35); box-shadow: 0 -10px 40px rgba(40,60,190,.25); }
@@ -939,3 +939,48 @@ input[type="search"] { width: 100%; box-sizing: border-box; padding: 12px 14px; 
 
 .chat-search { min-width: 48px; width: 48px; height: 48px; padding: 0; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; }
 .chat-search svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Stock par dosage (lots) */
+.lot-row { display: grid; grid-template-columns: 82px auto 1fr 40px; grid-template-areas: "qty de str del" "exp exp exp exp"; gap: 6px 8px; align-items: end; padding: 10px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.lot-row > .lot-cell:nth-of-type(1) { grid-area: qty; }
+.lot-row > .lot-de { grid-area: de; padding-bottom: 14px; color: var(--muted, #9aa3c7); }
+.lot-row > .lot-cell.grow { grid-area: str; min-width: 0; }
+.lot-row > .lot-cell:nth-of-type(3) { grid-area: exp; }
+.lot-row > .icon-btn { grid-area: del; align-self: end; margin-bottom: 4px; }
+.lot-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lot-cell input { width: 100%; min-width: 0; }
+.lot-row .strength-row select { width: 72px; }
+.drug-block { padding: 8px 0 12px; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.drug-block:last-child { border-bottom: 0; }
+.drug-block-name { font-weight: 700; margin-bottom: 2px; }
+.drug-block .btn.small { margin-top: 8px; }
+.quick-qty { align-items: center; margin-top: 10px; }
+.custom-delay { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.custom-delay input { width: 90px; flex: none; }
+.custom-delay select { width: auto; flex: none; }
+.custom-delay[hidden] { display: none; }
+.drug-pick { display: block; width: 100%; text-align: left; font: inherit; font-weight: 700; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.drug-pick.on { border-color: color-mix(in srgb, #6d7dff 70%, transparent); background: color-mix(in srgb, #6d7dff 14%, transparent); }
+.drug-qty .drug-block { border-bottom: 0; padding: 4px 0; }
+.drug-details { padding: 2px 4px 8px; }
+.drug-details[hidden] { display: none; }
+/* Titre des fenêtres : reste lisible quand on fait défiler (le contenu ne passe plus dessous) */
+[data-ambiance="nuit"] .sheet-head { background: #0a0f33; box-shadow: 0 8px 12px -6px rgba(10,15,51,.9); }
+
+/* Bannières de l'accueil (prise en retard, périmés à jeter) : compactes, verre teinté de rouge */
+.alert-banner { margin: 0 0 10px; padding: 10px 12px 10px 14px; border-radius: 18px; color: var(--ink);
+  background: linear-gradient(135deg, rgba(232,52,118,.62), rgba(192,42,118,.48));
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(240,125,172,.65); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 6px 24px rgba(215,50,125,.32); }
+.ab-top { display: none; }
+.ab-title { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: .92rem; margin: 0 0 1px; color: #ffc6dc; }
+.ab-title::before { content: ''; width: 7px; height: 7px; flex: none; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #f07ab4; animation: abpulse 1.8s ease-in-out infinite; }
+@keyframes abpulse { 50% { opacity: .35; } }
+.ab-body { font-size: .85rem; line-height: 1.35; color: var(--ink); opacity: .9; overflow-wrap: anywhere; }
+.ab-actions { display: flex; gap: 8px; margin-top: 8px; }
+.ab-btn { flex: 1; min-height: 34px; padding: 4px 10px; border-radius: 11px; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer;
+  color: #fff; background: rgba(255,255,255,.10); border: 1px solid rgba(245,165,200,.5); }
+.ab-btn.main { background: rgba(228,60,128,.64); border-color: rgba(245,155,195,.8); color: #fff; }
+.ab-btn:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) { .ab-title::before { animation: none; } }
+@media (prefers-color-scheme: light) { :root:not([data-ambiance="nuit"]) .ab-title { color: #b0123a; } :root:not([data-ambiance="nuit"]) .ab-btn.main { color: #7a0a26; } }

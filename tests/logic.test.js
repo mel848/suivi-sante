@@ -250,4 +250,153 @@ t('archivage d\'un traitement', function () {
   assert.strictEqual(L.cleanIcon('<x>'), '');
 });
 
+t('stock par dosage : 100 mg = 2×50 mg, sans gâchis', function () {
+  var D0 = L.emptyData();
+  var d = L.newDrug({ id: 'sx', name: 'Sertraline', strength: '100 mg', slots: ['noon'], steps: [{ until: '', doses: { noon: 1 } }],
+    stock: { asOf: day(-1), lots: [{ id: 'a', strength: '100 mg', count: 10, expiry: '' }, { id: 'b', strength: '50 mg', count: 5, expiry: '' }] } });
+  D0.drugs.push(d);
+  /* les 50 mg (restes) d'abord : 2×50 aujourd'hui et demain, puis le 5e 50 mg reste seul -> 100 mg */
+  var list = L.slotDrugs(D0, 'noon', day(0), now);
+  assert.strictEqual(list[0].take, '2×50 mg');
+  var s = L.stockInfo(d, now, D0);
+  assert.strictEqual(s.daysLeft, 12); /* 2 jours en 2×50, puis 10 en 1×100 */
+  assert.strictEqual(L.slotDrugs(D0, 'noon', day(2), now)[0].take, ''); /* 1 comprimé de 100 mg = affichage normal */
+  /* prise confirmée : retire 2×50 */
+  L.markTaken(D0, 'noon', day(0), now);
+  var lots = L.lotsAt(d, now + 1000, D0);
+  assert.strictEqual(lots[1].count, 3);
+  assert.strictEqual(lots[0].count, 10);
+});
+
+t('stock par dosage : 50 de 20 mg et 30 de 10 mg pour 30 mg par jour', function () {
+  var d = L.newDrug({ name: 'X', strength: '30 mg', slots: ['morning'], steps: [{ until: '', doses: { morning: 1 } }],
+    stock: { asOf: day(-1), lots: [{ strength: '20 mg', count: 50 }, { strength: '10 mg', count: 30 }] } });
+  var s = L.stockInfo(d, now, L.emptyData());
+  /* 10 mg d'abord : 30 jours de 3×10, puis 20 mg : 20+? impossible seul (20 ne fait pas 30) -> arrêt */
+  assert.strictEqual(s.daysLeft, 10);
+  var e = L.newDrug({ name: 'Y', strength: '30 mg', slots: ['morning'], steps: [{ until: '', doses: { morning: 1 } }],
+    stock: { asOf: day(-1), lots: [{ strength: '20 mg', count: 50 }, { strength: '10 mg', count: 30 }, { strength: '30 mg', count: 0 }] } });
+  assert.strictEqual(L.stockInfo(e, now, L.emptyData()).daysLeft, 10);
+});
+
+t('péremption : un lot périmé n’est plus compté', function () {
+  var exp = L.ymd(day(3)).slice(0, 7);
+  var d = L.newDrug({ name: 'Z', strength: '10 mg', slots: ['evening'], steps: [{ until: '', doses: { evening: 1 } }],
+    stock: { asOf: day(-1), lots: [{ strength: '10 mg', count: 100, expiry: L.ymd(day(3)) }] } });
+  var s = L.stockInfo(d, now, L.emptyData());
+  assert.strictEqual(s.daysLeft, 4);
+  assert.strictEqual(s.expiringSoon.length, 1);
+  assert.strictEqual(L.fmtExpiry({ expiry: '2027-12' }), '12/2027');
+  assert.strictEqual(L.ymd(L.expiryDay({ expiry: '2027-02' })), '2027-02-28');
+  assert(exp);
+});
+
+t('ancien stock (sans lots) toujours lu', function () {
+  var d = L.newDrug({ name: 'W', strength: '50 mg', slots: ['morning'], steps: [{ until: '', doses: { morning: 0.5 } }], stock: { count: 10, asOf: day(-1) } });
+  assert.strictEqual(L.stockInfo(d, now, L.emptyData()).daysLeft, 20);
+  assert.strictEqual(L.slotDrugs({ drugs: [d] }, 'morning', day(0), now)[0].take, '');
+  var N = L.normalizeImported({ drugs: [{ name: 'A', strength: '5 mg', stock: { asOf: 1, lots: [{ strength: '5mg', count: '3', expiry: 'bad' }] } }] });
+  assert.strictEqual(N.drugs[0].stock.count, 3);
+  assert.strictEqual(N.drugs[0].stock.lots[0].strength, '5 mg');
+  assert.strictEqual(N.drugs[0].stock.lots[0].expiry, '');
+});
+
+t('rappels multiples, prise faite et délivrance hebdomadaire', function () {
+  var data = L.emptyData();
+  data.drugs.push(L.newDrug({ name: 'S', slots: ['evening'], steps: [{ until: '', doses: { evening: 1 } }] }));
+  data.slots.evening.notify = true; data.slots.evening.time = '20:00'; data.slots.evening.repeats = [30, 10, 10, 'x'];
+  var up = L.upcomingNotifications(data, now, 1);
+  assert.deepStrictEqual(up[0].repeats, [10, 30]);
+  L.markTaken(data, 'evening', now, now);
+  assert(L.upcomingNotifications(data, now, 1).every(function (x) { return x.extra.day !== L.startOfDay(now); }));
+  /* ancien réglage « repeat » */
+  assert.deepStrictEqual(L.slotRepeats({ repeat: 10 }), [10]);
+  /* heure passée mais rappel répété encore à venir */
+  var d2 = L.emptyData(); d2.drugs = data.drugs; d2.slots.morning.notify = true; d2.slots.morning.time = '11:50'; d2.slots.morning.repeats = [30];
+  d2.drugs[0].slots = ['morning']; d2.drugs[0].steps = [{ until: '', doses: { morning: 1 } }];
+  var u2 = L.upcomingNotifications(d2, now, 1);
+  assert(u2.length === 2 && u2[0].past && !u2[1].past);
+  var p = L.emptyData();
+  p.pharmacy.push({ id: 'w', name: 'p', ts: day(-2), rx: 'weekly', items: [] });
+  assert.strictEqual(L.pharmacyReminders(p, now)[0].daysLeft, 5);
+  assert.strictEqual(L.guessRx('délivrance hebdo'), 'weekly');
+});
+
+t('changement de traitement noté -> onglet Traitements', function () {
+  var D = L.emptyData();
+  var r = L.applyTreatmentChange(D, { name: 'Sertraline', how: 'Début', detail: '50 mg le midi', ts: day(-10) }, now);
+  assert.strictEqual(r.action, 'added'); assert.strictEqual(D.drugs[0].strength, '50 mg');
+  D.drugs[0].slots = ['noon']; D.drugs[0].steps = [{ until: '', doses: { noon: 1 } }];
+  r = L.applyTreatmentChange(D, { name: 'Sertraline', how: 'Dose modifiée', detail: 'de 50 mg à 100 mg', ts: day(0) }, now);
+  assert.strictEqual(r.action, 'dose'); assert.strictEqual(D.drugs[0].strength, '100 mg');
+  /* prise progressive : l'étape en cours s'arrête la veille */
+  D.drugs[0].steps = [{ until: L.ymd(day(5)), doses: { noon: 1 }, dose: '50 mg' }, { until: '', doses: { noon: 1 }, dose: '75 mg' }];
+  L.applyTreatmentChange(D, { name: 'Sertraline', how: 'Dose modifiée', detail: '100 mg', ts: day(0) }, now);
+  assert.strictEqual(D.drugs[0].steps.length, 2);
+  assert.strictEqual(D.drugs[0].steps[0].until, L.ymd(day(-1)));
+  assert.strictEqual(L.activeStep(D.drugs[0], L.startOfDay(day(0))).dose, '100 mg');
+  r = L.applyTreatmentChange(D, { name: 'sertraline', how: 'Arrêt', detail: '', ts: day(0) }, now);
+  assert.strictEqual(r.action, 'stopped'); assert.strictEqual(D.drugs.length, 0); assert.strictEqual(D.oldDrugs.length, 1);
+  r = L.applyTreatmentChange(D, { name: 'Sertraline', how: 'Début', detail: '', ts: day(1) }, now);
+  assert.strictEqual(r.action, 'restored'); assert.strictEqual(D.drugs.length, 1);
+  assert.strictEqual(L.applyTreatmentChange(D, { name: 'Sertraline', how: 'Autre', detail: 'à prendre au repas' }, now).action, 'none');
+});
+
+t('rappel de médicament périmé et « jetés »', function () {
+  var D = L.emptyData();
+  var d = L.newDrug({ id: 'p1', name: 'Sertraline', strength: '100 mg', stock: { asOf: day(-1), lots: [{ id: 'a', strength: '50 mg', count: 9, expiry: L.ymd(day(2)) }, { id: 'b', strength: '100 mg', count: 28 }] } });
+  D.drugs.push(d);
+  var up = L.upcomingNotifications(D, now, 3).filter(function (x) { return x.kind === 'expiry'; });
+  assert.strictEqual(up.length, 1);
+  assert.strictEqual(L.ymd(up[0].ts), L.ymd(day(3)));
+  assert(up[0].body.indexOf('9 comprimés de 50 mg') >= 0);
+  D.pharmacySettings.expiry = false;
+  assert.strictEqual(L.upcomingNotifications(D, now, 3).filter(function (x) { return x.kind === 'expiry'; }).length, 0);
+  L.discardLot(d, 'a', now, D);
+  assert.strictEqual(L.stockAt(d, now, D), 28);
+});
+
+t('péremption : rappel chaque jour selon le stock réel', function () {
+  var D = L.emptyData();
+  D.drugs = [L.newDrug({ id: 'x', name: 'Sertraline', strength: '100 mg', slots: ['noon'], steps: [{ until: '', doses: { noon: 1 } }],
+    stock: { asOf: day(-1), lots: [{ id: 'a', strength: '100 mg', count: 28 }, { id: 'b', strength: '50 mg', count: 3, expiry: L.ymd(day(-2)) }, { id: 'c', strength: '50 mg', count: 4, expiry: L.ymd(day(1)) }] } })];
+  var r = L.expiredReminders(D, now, 3);
+  /* lot b : jours 0..3 ; lot c : à partir du jour 2 */
+  assert.strictEqual(r.filter(function (x) { return x.lot.id === 'b'; }).length, 4);
+  assert.strictEqual(r.filter(function (x) { return x.lot.id === 'c'; }).length, 2);
+  var n = L.upcomingNotifications(D, now, 3).filter(function (x) { return x.kind === 'expiry'; });
+  assert(n.length >= 3 && n.length <= 4);
+  /* une seule notif par jour, qui regroupe */
+  assert(n.some(function (x) { return x.title.indexOf('Médicaments') === 0; }));
+  /* lot épuisé -> plus rien pour lui */
+  D.drugs[0].stock.lots[1].count = 0;
+  assert.strictEqual(L.expiredReminders(D, now, 3).filter(function (x) { return x.lot.id === 'b'; }).length, 0);
+});
+
+t('périmés : boutons Fait / Rappel demain, bannière, prises en retard', function () {
+  var D = L.emptyData();
+  D.drugs = [L.newDrug({ id: 'x', name: 'Alprazolam', strength: '0,25 mg', slots: ['evening'], steps: [{ until: '', doses: { evening: 1 } }],
+    stock: { asOf: day(-1), lots: [{ id: 'a', strength: '0,25 mg', count: 20 }, { id: 'b', strength: '0,25 mg', count: 5, expiry: L.ymd(day(-3)) }] } })];
+  var b = L.expiryBanner(D, now);
+  assert(b && b.extra.lots.length === 1 && b.body.indexOf('5 comprimés') >= 0);
+  var n = L.upcomingNotifications(D, now, 2).filter(function (x) { return x.kind === 'expiry'; });
+  assert(n.length === 2 && n[0].extra.key.indexOf('expiry:') === 0); /* 9 h aujourd'hui déjà passé */
+  D.pharmacySettings.time = '18:00';
+  assert.strictEqual(L.upcomingNotifications(D, now, 2).filter(function (x) { return x.kind === 'expiry'; }).length, 3);
+  /* Rappel demain : plus de bannière ni de notif aujourd'hui */
+  D.expiryMute = L.startOfDay(now);
+  assert.strictEqual(L.expiryBanner(D, now), null);
+  assert.strictEqual(L.upcomingNotifications(D, now, 2).filter(function (x) { return x.kind === 'expiry'; }).length, 2);
+  /* Fait : retirés du stock */
+  assert.strictEqual(L.discardLots(D, b.extra.lots, now), 1);
+  assert.strictEqual(L.stockAt(D.drugs[0], now, D), 20);
+  D.expiryMute = null;
+  assert.strictEqual(L.expiryBanner(D, now), null);
+  /* prise en retard */
+  D.slots.evening.time = '11:00';
+  assert.strictEqual(L.lateSlots(D, now).length, 1);
+  L.markTaken(D, 'evening', now, now);
+  assert.strictEqual(L.lateSlots(D, now).length, 0);
+});
+
 console.log(n + ' groupes de tests réussis');

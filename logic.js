@@ -398,7 +398,7 @@
       '  • symptom : symptôme ou douleur ressentie. "name" court (ex. "Maux de tête"). "intensity" sur 10 seulement si elle est donnée. "duration" si elle est dite (ex. "2 h", "toute la matinée"). "detail" pour une précision utile.\n' +
       '  • medication : médicament pris ponctuellement (en plus du traitement de fond). "dose" si dite (ex. "1 g", "2 comprimés"). "qty" = nombre de comprimés, gélules ou sachets pris (ex. 2) si le nombre est dit, sinon null. "detail" pour la raison de la prise si elle est dite.\n' +
       '  • treatment : CHANGEMENT du traitement de fond (début, arrêt, nouvelle dose, changement de molécule). "name" = médicament, "detail" = ce qui change (ex. "de 10 mg à 20 mg", "arrêt").\n' +
-      '  • pharmacy : passage à la pharmacie pour renouveler ou récupérer le traitement. "name" = "Passage à la pharmacie", "detail" = "mensuelle" ou "trimestrielle" si la personne le précise.\n' +
+      '  • pharmacy : passage à la pharmacie pour renouveler ou récupérer le traitement. "name" = "Passage à la pharmacie", "detail" = "hebdomadaire", "mensuelle" ou "trimestrielle" si la personne le précise.\n' +
       '  • note : toute autre information utile au suivi (sommeil, stress, repas, activité, rendez-vous médical). "name" = titre très court, "detail" = le texte.\n' +
       "- \"when\" : heure locale calculée à partir de la date et heure actuelles (« il y a 2h », « ce matin vers 8h », « hier soir »). Si rien n'est précisé, mets null (cela veut dire « maintenant »).\n\n" +
       "Règles de conversation :\n" +
@@ -502,10 +502,28 @@
 
   function defaultSlots() {
     return {
-      morning: { enabled: true, time: '08:00', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false },
-      noon: { enabled: false, time: '12:30', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false },
-      evening: { enabled: true, time: '20:30', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false }
+      morning: { enabled: true, time: '08:00', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false, sticky: true },
+      noon: { enabled: false, time: '12:30', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false, sticky: true },
+      evening: { enabled: true, time: '20:30', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false, sticky: true }
     };
+  }
+
+  /* Rappels supplémentaires d'une prise : minutes après le premier rappel (ex. [10, 30]).
+     Ancien format : cfg.repeat = un seul délai. */
+  function slotRepeats(cfg) {
+    var src = cfg && Array.isArray(cfg.repeats) ? cfg.repeats : (cfg && Number(cfg.repeat) > 0 ? [cfg.repeat] : []);
+    var out = [];
+    src.forEach(function (m) {
+      m = Math.round(Number(m));
+      if (isFinite(m) && m >= 1 && m <= 720 && out.indexOf(m) < 0) out.push(m);
+    });
+    return out.sort(function (a, b) { return a - b; }).slice(0, 10);
+  }
+
+  function delayText(m) {
+    if (m < 60) return m + ' min';
+    var hh = Math.floor(m / 60), mm = m % 60;
+    return hh + ' h' + (mm ? ' ' + pad(mm) : '');
   }
 
   function defaultPharmacySettings() {
@@ -640,12 +658,30 @@
     data.taken = (data.taken || []).filter(function (x) { return !(x.slot === slot && x.day === day); });
   }
 
-  function slotDrugs(data, slot, dayTs) {
+  /* Médicaments d'une prise : [{ drug, dose (comprimés prévus), label (dose de l'étape), take (ex. "2×50 mg" selon le stock) }]
+     now et memo (facultatifs) servent à composer la prise avec le stock restant. */
+  function slotDrugs(data, slot, dayTs, now, memo) {
     var out = [];
+    now = now || Date.now();
+    var day = startOfDay(dayTs);
     (data.drugs || []).forEach(function (d) {
-      var dose = dosesOn(d, dayTs)[slot];
-      var st = activeStep(d, dayTs);
-      if (dose > 0) out.push({ drug: d, dose: dose, label: (st && st.dose) || '' });
+      var dose = dosesOn(d, day)[slot];
+      var st = activeStep(d, day);
+      if (!(dose > 0)) return;
+      var take = '';
+      if (d.stock && day >= startOfDay(now) && day <= addDays(startOfDay(now), 31)) {
+        var key = d.id + '|' + startOfDay(now);
+        var fc = memo && memo[key];
+        if (!fc) { fc = forecast(d, now, data, 32); if (memo) memo[key] = fc; }
+        var plan = fc && fc.plans[day + '|' + slot];
+        /* prise déjà faite aujourd'hui : on montre ce qu'elle aurait été avec le stock actuel */
+        if (fc && !plan && day === fc.today) {
+          var tmp = fc.lots.map(function (l) { return Object.assign({}, l); });
+          plan = planIntake(d, st, dose, tmp, day);
+          if (plan) take = planText(d, st, dose, plan, tmp);
+        } else if (plan) take = planText(d, st, dose, plan, fc.lots);
+      }
+      out.push({ drug: d, dose: dose, label: (st && st.dose) || '', take: take });
     });
     return out;
   }
@@ -680,56 +716,301 @@
     return t;
   }
 
-  /* Stock = comprimés connus à la date du stock, moins les prises CONFIRMÉES (« Fait ») depuis, moins les prises « si besoin » notées.
-     Une prise non confirmée n'est pas retirée : on la suppose oubliée plutôt que prise. */
-  function takenAmount(drug, data, dayTs, from) {
-    var day = startOfDay(dayTs), doses = dosesOn(drug, day), t = 0;
-    Object.keys(doses).forEach(function (k) {
-      var rec = takenOn(data, k, day);
-      if (rec && rec.ts >= from) t += doses[k];
+  /* ---------- Stock par dosage (lots) ----------
+     drug.stock = { asOf, count (total), lots: [{ id, strength:'50 mg', count, expiry:'AAAA-MM' ou '' }] }
+     Ancien format : { count, asOf } = comprimés du dosage du traitement (drug.strength).
+     Le stock restant = lots connus à asOf, moins les prises CONFIRMÉES (« Fait ») depuis, moins les prises « si besoin » notées.
+     Une prise non confirmée n'est pas retirée : on la suppose oubliée plutôt que prise.
+     Chaque prise est composée avec les comprimés disponibles (ex. 100 mg = 2 × 50 mg), en utilisant d'abord
+     ceux qui périment le plus tôt, puis les plus petits dosages (restes d'une ancienne posologie). */
+
+  /* "50 mg" -> 50 ; "1 g" -> 1000 ; "75 µg" -> 0,075 (null si illisible) */
+  function strengthMg(s) {
+    var m = /^\s*([0-9]+(?:[.,][0-9]+)?)\s*(mg|g|µg|μg|mcg|ug)?\b/i.exec(String(s == null ? '' : s));
+    if (!m) return null;
+    var n = Number(m[1].replace(',', '.'));
+    if (!isFinite(n) || n <= 0) return null;
+    var u = (m[2] || 'mg').toLowerCase();
+    if (u === 'g') return n * 1000;
+    if (u === 'µg' || u === 'μg' || u === 'mcg' || u === 'ug') return n / 1000;
+    return n;
+  }
+
+  /* "50,0 mg" -> "50 mg", "0.25mg" -> "0,25 mg" */
+  function cleanStrength(s) {
+    var m = /^\s*([0-9]+(?:[.,][0-9]+)?)\s*(mg|g|µg|μg|mcg|ug)?\s*$/i.exec(String(s == null ? '' : s));
+    if (!m) return String(s == null ? '' : s).trim();
+    var u = (m[2] || 'mg').toLowerCase();
+    if (u === 'mcg' || u === 'ug' || u === 'μg') u = 'µg';
+    return String(Number(m[1].replace(',', '.'))).replace('.', ',') + ' ' + u;
+  }
+
+  /* Dernier jour d'utilisation d'un lot (minuit local) ; null si pas de date de péremption */
+  function expiryDay(lot) {
+    var e = String((lot && lot.expiry) || '');
+    var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(e);
+    if (!m) return null;
+    if (m[3]) return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
+    return new Date(+m[1], +m[2], 0).getTime(); /* « 12/2027 » = jusqu'au 31 décembre 2027 */
+  }
+
+  function fmtExpiry(lot) {
+    var e = String((lot && lot.expiry) || '');
+    var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(e);
+    if (!m) return '';
+    return m[3] ? m[3] + '/' + m[2] + '/' + m[1] : m[2] + '/' + m[1];
+  }
+
+  function cleanLots(lots, fallbackStrength) {
+    var out = [];
+    (Array.isArray(lots) ? lots : []).forEach(function (l) {
+      if (!l) return;
+      var c = Number(l.count);
+      if (!isFinite(c) || c < 0) return;
+      var ex = /^\d{4}-\d{2}(-\d{2})?$/.test(String(l.expiry || '')) ? String(l.expiry) : '';
+      out.push({ id: l.id || uid(), strength: cleanStrength(l.strength || fallbackStrength || ''), count: Math.round(c * 100) / 100, expiry: ex });
     });
-    return t;
+    return out;
+  }
+
+  function lotsTotal(lots) {
+    var t = 0;
+    (lots || []).forEach(function (l) { t += Number(l.count) || 0; });
+    return Math.round(t * 100) / 100;
+  }
+
+  /* Stock propre (ou null) à partir d'un objet importé */
+  function cleanStock(s, fallbackStrength) {
+    if (!s || typeof s !== 'object' || !isFinite(Number(s.asOf))) return null;
+    var lots = Array.isArray(s.lots) ? cleanLots(s.lots, fallbackStrength) : null;
+    if (lots) return { asOf: Number(s.asOf), lots: lots, count: lotsTotal(lots) };
+    if (!isFinite(Number(s.count))) return null;
+    return { asOf: Number(s.asOf), count: Number(s.count) };
+  }
+
+  /* Lots tels qu'enregistrés (à la date asOf), copiés, avec leur dosage en mg */
+  function baseLots(drug) {
+    var s = drug && drug.stock;
+    if (!s) return null;
+    var lots;
+    if (Array.isArray(s.lots)) lots = s.lots.map(function (l) { return { id: l.id, strength: l.strength || drug.strength || '', count: Number(l.count) || 0, expiry: l.expiry || '' }; });
+    else if (s.count != null && isFinite(Number(s.count))) lots = [{ id: 'base', strength: drug.strength || '', count: Number(s.count), expiry: '' }];
+    else return null;
+    lots.forEach(function (l, i) { l.mg = strengthMg(l.strength); l.order = i; });
+    return lots;
+  }
+
+  /* Ordre d'utilisation : péremption la plus proche, puis plus petit dosage, puis ordre d'ajout */
+  function lotOrder(lots) {
+    return lots.map(function (l, i) { return i; }).sort(function (a, b) {
+      var ea = expiryDay(lots[a]), eb = expiryDay(lots[b]);
+      if (ea == null) ea = Infinity; if (eb == null) eb = Infinity;
+      if (ea !== eb) return ea - eb;
+      var ma = lots[a].mg == null ? Infinity : lots[a].mg, mb = lots[b].mg == null ? Infinity : lots[b].mg;
+      if (ma !== mb) return ma - mb;
+      return a - b;
+    });
+  }
+
+  function usableOn(lot, dayTs) {
+    var e = expiryDay(lot);
+    return lot.count > 0.0001 && (e == null || startOfDay(dayTs) <= e);
+  }
+
+  /* Compose exactement needMg avec les comprimés disponibles (entiers, ou demi-comprimés si halves).
+     Renvoie [{ i (index du lot), n }] ou null. On prend le plus possible du premier lot (dans l'ordre d'utilisation)
+     tant que le reste reste réalisable avec les suivants. */
+  function combine(lots, idx, needMg, halves) {
+    var f = halves ? 2 : 1;
+    var units = idx.map(function (i) { return Math.round(lots[i].mg * 1000 / f); });
+    var avail = idx.map(function (i) { return Math.floor(lots[i].count * f + 1e-9); });
+    var need = Math.round(needMg * 1000);
+    var memo = {};
+    function ok(j, rem) {
+      if (rem === 0) return true;
+      if (j >= idx.length) return false;
+      var key = j + '|' + rem;
+      if (key in memo) return memo[key];
+      var r = false;
+      for (var t = Math.min(avail[j], Math.floor(rem / units[j])); t >= 0 && !r; t--) r = ok(j + 1, rem - t * units[j]);
+      return (memo[key] = r);
+    }
+    if (!ok(0, need)) return null;
+    var out = [], rem = need;
+    for (var j = 0; j < idx.length && rem > 0; j++) {
+      for (var t = Math.min(avail[j], Math.floor(rem / units[j])); t >= 0; t--) {
+        if (ok(j + 1, rem - t * units[j])) { if (t) out.push({ i: idx[j], n: t / f }); rem -= t * units[j]; break; }
+      }
+    }
+    return out;
+  }
+
+  /* Ce qu'il faut prendre pour une prise : { take:[{i,n}], mg } ou null si le stock ne suffit pas.
+     n = nombre de comprimés prévus par la posologie (dose fixe) ; avec une dose en mg (prise progressive), on compose. */
+  function planIntake(drug, st, n, lots, dayTs) {
+    var idx = lotOrder(lots).filter(function (i) { return usableOn(lots[i], dayTs); });
+    if (!idx.length) return null;
+    var drugMg = strengthMg(drug.strength);
+    var needMg = st && st.dose ? strengthMg(st.dose) : (drugMg != null ? n * drugMg : null);
+    var allMg = idx.every(function (i) { return lots[i].mg != null; });
+    if (needMg != null && allMg) {
+      var res = combine(lots, idx, needMg, false);
+      if (!res && (n % 1 !== 0 || (st && st.dose))) res = combine(lots, idx, needMg, true);
+      if (res) return { take: res, mg: needMg };
+      /* un seul dosage en stock et dose impossible à composer (ex. 37,5 mg avec des 50 mg) : on compte comme avant */
+      var mgs = {};
+      idx.forEach(function (i) { mgs[lots[i].mg] = 1; });
+      var only = Object.keys(mgs);
+      if (only.length > 1 || drugMg == null || Math.abs(Number(only[0]) - drugMg) > 1e-6) return null;
+    }
+    /* dosages inconnus : on compte des comprimés */
+    var want = st && st.dose ? 1 : n, take = [], left = want;
+    for (var k = 0; k < idx.length && left > 0.0001; k++) {
+      var c = Math.min(lots[idx[k]].count, left);
+      if (c > 0) { take.push({ i: idx[k], n: c }); left -= c; }
+    }
+    return left > 0.0001 ? null : { take: take, mg: needMg };
+  }
+
+  function applyPlan(lots, plan) {
+    plan.take.forEach(function (t) { lots[t.i].count = Math.max(0, Math.round((lots[t.i].count - t.n) * 100) / 100); });
+  }
+
+  /* Retire n comprimés « au mieux » (quand aucune composition exacte n'est possible) */
+  function takeAny(lots, n, onlyIdx) {
+    var order = onlyIdx || lotOrder(lots);
+    for (var k = 0; k < order.length && n > 0.0001; k++) {
+      var l = lots[order[k]], c = Math.min(l.count, n);
+      l.count = Math.round((l.count - c) * 100) / 100; n -= c;
+    }
+  }
+
+  /* Prise « si besoin » notée : retire ses comprimés, du dosage indiqué dans la dose si on le reconnaît */
+  function consumeMed(drug, m, lots) {
+    var q = medQty(m), dm = /(\d+(?:[.,]\d+)?)\s*(mg|g|µg|mcg)\b/i.exec(String(m.dose || ''));
+    var mg = dm ? strengthMg(dm[1] + ' ' + dm[2]) : null;
+    if (mg != null) {
+      var same = lotOrder(lots).filter(function (i) { return lots[i].mg != null && Math.abs(lots[i].mg - mg) < 1e-6 && lots[i].count > 0; });
+      if (same.length) { takeAny(lots, q, same); return; }
+      var hasQty = Number(m.qty) > 0 || /comprim|gélule|gelule|cp\b|sachet/i.test(String(m.dose || ''));
+      if (!hasQty) {
+        var plan = planIntake({ strength: '' }, { dose: dm[1] + ' ' + dm[2] }, 1, lots, m.ts);
+        if (plan) { applyPlan(lots, plan); return; }
+      }
+    }
+    takeAny(lots, q);
+  }
+
+  /* Lots restants à la date ts (copie), ou null si le stock n'est pas renseigné */
+  function lotsAt(drug, ts, data) {
+    var lots = baseLots(drug);
+    if (!lots) return null;
+    var asOf = Number(drug.stock.asOf) || 0;
+    if (data) {
+      var evs = [];
+      (data.taken || []).forEach(function (rec) { if (rec.ts >= asOf && rec.ts <= ts) evs.push({ ts: rec.ts, rec: rec }); });
+      ((data && data.meds) || []).forEach(function (m) { if (m.ts >= asOf && m.ts <= ts && matchDrug({ drugs: [drug] }, m.name)) evs.push({ ts: m.ts, med: m }); });
+      evs.sort(function (a, b) { return a.ts - b.ts; });
+      evs.forEach(function (e) {
+        if (e.med) { consumeMed(drug, e.med, lots); return; }
+        var n = dosesOn(drug, e.rec.day)[e.rec.slot] || 0;
+        if (!(n > 0)) return;
+        var st = activeStep(drug, e.rec.day);
+        var plan = planIntake(drug, st, n, lots, e.rec.day);
+        if (plan) applyPlan(lots, plan); else takeAny(lots, st && st.dose ? 1 : n);
+      });
+    }
+    return lots;
   }
 
   function stockAt(drug, ts, data) {
-    var s = drug && drug.stock;
-    if (!s || s.count == null || !isFinite(Number(s.count))) return null;
-    var left = Number(s.count);
-    if (data) {
-      left -= loggedIntake(drug, data, s.asOf, ts);
-      (data.taken || []).forEach(function (rec) {
-        if (rec.ts >= s.asOf && rec.ts <= ts) left -= dosesOn(drug, rec.day)[rec.slot] || 0;
-      });
-    }
-    return Math.max(0, Math.round(left * 100) / 100);
+    var lots = lotsAt(drug, ts, data);
+    return lots ? Math.max(0, lotsTotal(lots)) : null;
   }
 
-  /* { remaining, daysLeft (null si pas de prise régulière), lastDay, ended, low } ou null si stock inconnu */
-  function stockInfo(drug, now, data) {
-    var rem = stockAt(drug, now, data);
-    if (rem == null) return null;
-    var left = rem, today = startOfDay(now), days = 0, lastIdx = -1, ended = false, regular = false, limit = 400, i;
-    for (i = 0; i < limit; i++) {
-      var day = addDays(today, i);
-      if (!activeStep(drug, day)) { ended = true; break; }
-      var need = dailyDose(drug, day);
-      /* aujourd'hui : les prises déjà confirmées sont déjà retirées du stock restant */
-      if (i === 0 && data && drug.stock) need = Math.max(0, need - takenAmount(drug, data, day, Number(drug.stock.asOf)));
-      if (need <= 0) continue;
+  /* Prévision : on « consomme » le stock jour après jour selon la posologie.
+     { lots (restants maintenant), days, lastIdx, ended, regular, plans: { 'jour|prise': plan } } */
+  function forecast(drug, now, data, horizon) {
+    var lots = lotsAt(drug, now, data);
+    if (!lots) return null;
+    var start = lots.map(function (l) { return Object.assign({}, l); });
+    var today = startOfDay(now), lastIdx = -1, ended = false, regular = false, plans = {};
+    for (var i = 0; i < horizon; i++) {
+      var day = addDays(today, i), st = activeStep(drug, day);
+      if (!st) { ended = true; break; }
+      var doses = dosesOn(drug, day);
+      var keys = SLOT_KEYS.filter(function (k) { return doses[k] > 0; });
+      if (!keys.length) continue;
       regular = true;
-      if (left < need) break;
-      left -= need;
+      /* aujourd'hui : les prises déjà confirmées sont déjà retirées du stock restant */
+      if (i === 0 && data) keys = keys.filter(function (k) { return !takenOn(data, k, day); });
+      if (!keys.length) continue;
+      var okDay = true;
+      for (var j = 0; j < keys.length; j++) {
+        var plan = planIntake(drug, st, doses[keys[j]], lots, day);
+        if (!plan) { okDay = false; break; }
+        applyPlan(lots, plan);
+        plans[day + '|' + keys[j]] = plan;
+      }
+      if (!okDay) break;
       lastIdx = i;
     }
-    days = lastIdx + 1;
-    if (!regular) return { remaining: rem, daysLeft: null, lastDay: null, ended: ended, low: rem <= 5 };
-    return {
-      remaining: rem,
+    return { lots: start, lastIdx: lastIdx, ended: ended, regular: regular, plans: plans, today: today };
+  }
+
+  /* { remaining, daysLeft (null si pas de prise régulière), lastDay, ended, low, lots, expired, expiringSoon } ou null si stock inconnu */
+  function stockInfo(drug, now, data) {
+    var fc = forecast(drug, now, data, 400);
+    if (!fc) return null;
+    var rem = Math.max(0, lotsTotal(fc.lots)), today = startOfDay(now);
+    var lots = fc.lots.filter(function (l) { return l.count > 0.0001; }).map(function (l) {
+      var e = expiryDay(l);
+      return { id: l.id, strength: l.strength, count: l.count, expiry: l.expiry || '', expired: e != null && e < today, soon: e != null && e >= today && e - today <= 30 * DAYMS };
+    });
+    var base = { remaining: rem, lots: lots, expired: lots.filter(function (l) { return l.expired; }), expiringSoon: lots.filter(function (l) { return l.soon; }) };
+    if (!fc.regular) return Object.assign(base, { daysLeft: null, lastDay: null, ended: fc.ended, low: rem <= 5 });
+    var days = fc.lastIdx + 1;
+    return Object.assign(base, {
       daysLeft: days,
       lastDay: days > 0 ? addDays(today, days - 1) : null,
-      ended: ended,
-      low: !ended && days <= 7
-    };
+      ended: fc.ended,
+      low: !fc.ended && days <= 7
+    });
+  }
+
+  /* "½" , "1½", "2" */
+  function fmtCount(n) {
+    var w = Math.floor(n + 1e-9), r = n - w;
+    if (Math.abs(r - 0.5) < 1e-6) return (w ? String(w) : '') + '½';
+    if (Math.abs(r - 0.25) < 1e-6) return (w ? String(w) : '') + '¼';
+    if (Math.abs(r - 0.75) < 1e-6) return (w ? String(w) : '') + '¾';
+    return fmtNum(n);
+  }
+
+  /* Texte d'une prise composée : "2×50 mg", "1×100 mg + 1×50 mg" ; '' si c'est simplement n comprimés du dosage du traitement */
+  function planText(drug, st, n, plan, lots) {
+    if (!plan || !plan.take.length) return '';
+    var groups = [], byMg = {};
+    plan.take.forEach(function (t) {
+      var l = lots[t.i], k = l.mg != null ? String(l.mg) : 'x' + t.i;
+      if (!byMg[k]) { byMg[k] = { strength: l.strength, mg: l.mg, n: 0 }; groups.push(byMg[k]); }
+      byMg[k].n += t.n;
+    });
+    var drugMg = strengthMg(drug.strength);
+    if (groups.length === 1 && !(st && st.dose)) {
+      var g = groups[0];
+      if (g.mg == null || drugMg == null || Math.abs(g.mg - drugMg) < 1e-6) return '';
+    }
+    if (groups.length === 1 && groups[0].n === 1 && groups[0].strength) return groups[0].strength;
+    groups.sort(function (a, b) { return (b.mg || 0) - (a.mg || 0); });
+    return groups.map(function (g) { return fmtCount(g.n) + '×' + (g.strength || 'comprimé'); }).join(' + ');
+  }
+
+  /* Libellé de dose d'une ligne de slotDrugs */
+  function doseShown(x) {
+    if (x.take) return x.take;
+    if (x.label) return x.label;
+    return fmtNum(x.dose);
   }
 
   function dosesText(doses, slots) {
@@ -755,9 +1036,19 @@
   /* ---------- Ordonnances et rappels de pharmacie ---------- */
 
   var RX = {
-    monthly: { days: 21, label: 'Ordonnance mensuelle' },
-    quarterly: { days: 80, label: 'Ordonnance trimestrielle' }
+    weekly: { days: 7, label: 'Délivrance hebdomadaire', short: 'Hebdomadaire', renew: 'Prochaine délivrance' },
+    monthly: { days: 21, label: 'Ordonnance mensuelle', short: 'Mensuelle', renew: 'Renouvellement mensuel' },
+    quarterly: { days: 80, label: 'Ordonnance trimestrielle', short: 'Trimestrielle', renew: 'Renouvellement trimestriel' }
   };
+  var RX_KEYS = ['weekly', 'monthly', 'quarterly'];
+
+  /* Type de délivrance deviné à partir d'un texte (« hebdo », « trimestrielle »…) */
+  function guessRx(text) {
+    var t = normName(text);
+    if (/hebdo|semaine|7 jours/.test(t)) return 'weekly';
+    if (/trimestr|3 mois|90/.test(t)) return 'quarterly';
+    return 'monthly';
+  }
 
   function reminderDay(visit) {
     return addDays(startOfDay(visit.ts), (RX[visit.rx] || RX.monthly).days);
@@ -792,31 +1083,133 @@
   function upcomingNotifications(data, now, horizonDays) {
     horizonDays = horizonDays || 2;
     var out = [], today = startOfDay(now);
+    var memo = {};
     SLOT_KEYS.forEach(function (k) {
       var cfg = (data.slots || {})[k];
       if (!cfg || !cfg.enabled || !cfg.notify) return;
+      var repeats = slotRepeats(cfg);
       for (var i = 0; i <= horizonDays; i++) {
         var day = addDays(today, i), ts = atTime(day, cfg.time);
-        if (ts <= now) continue;
-        var list = slotDrugs(data, k, day);
+        /* prise déjà faite : plus aucun rappel ce jour-là */
+        if (takenOn(data, k, day)) continue;
+        /* l'heure est passée mais un rappel répété est encore à venir : on le garde */
+        var rest = repeats.filter(function (m) { return ts + m * 60000 > now; });
+        if (ts <= now && !rest.length) continue;
+        var list = slotDrugs(data, k, day, now, memo);
         var body = !list.length ? 'Aucun médicament dans cette prise.'
           : cfg.hideNames ? 'C’est l’heure de ta ' + SLOT_NAME[k].toLowerCase() + '.'
-          : list.map(function (x) { return x.drug.name + ' ' + (x.label || fmtNum(x.dose)); }).join(' · ');
-        out.push({ kind: 'slot', slot: k, ts: ts, title: SLOT_NAME[k], body: body, mode: cfg.mode, sound: cfg.sound, repeat: cfg.repeat || 0,
-          extra: { kind: 'slot', slot: k, day: day, key: k + ':' + day, title: SLOT_NAME[k], body: body, mode: cfg.mode, sound: cfg.sound } });
+          : list.map(function (x) { return x.drug.name + ' ' + doseShown(x); }).join(' · ');
+        out.push({ kind: 'slot', slot: k, ts: ts, past: ts <= now, title: SLOT_NAME[k], body: body, mode: cfg.mode, sound: cfg.sound,
+          repeat: repeats[0] || 0, repeats: repeats, sticky: cfg.sticky !== false,
+          extra: { kind: 'slot', slot: k, day: day, key: k + ':' + day, title: SLOT_NAME[k], body: body, mode: cfg.mode, sound: cfg.sound, sticky: cfg.sticky !== false } });
       }
     });
     var ps = data.pharmacySettings || defaultPharmacySettings();
     if (ps.notify) {
       pharmacyReminders(data, now).forEach(function (r) {
         if (r.ts > now) out.push({
-          kind: 'pharmacy', ts: r.ts, title: 'Renouvellement d’ordonnance',
-          body: 'Tu peux renouveler ton ' + r.label.toLowerCase() + ' à partir d’aujourd’hui.',
-          mode: ps.mode, sound: ps.sound, repeat: 0
+          kind: 'pharmacy', ts: r.ts, title: r.rx === 'weekly' ? 'Délivrance hebdomadaire' : 'Renouvellement d’ordonnance',
+          body: r.rx === 'weekly' ? 'C’est le jour de ta prochaine délivrance hebdomadaire.' : 'Tu peux renouveler ton ' + r.label.toLowerCase() + ' à partir d’aujourd’hui.',
+          mode: ps.mode, sound: ps.sound, repeat: 0, repeats: []
         });
       });
     }
+    /* Médicaments périmés : une seule notification par jour qui regroupe tout ce qui est à jeter,
+       avec « Fait » (jetés : retirés du stock) et « Rappel demain ». */
+    if (ps.expiry !== false) {
+      var byDay = {};
+      expiredReminders(data, now, horizonDays).forEach(function (r) {
+        if (r.ts <= now || (data.expiryMute && r.day <= data.expiryMute)) return;
+        (byDay[r.day] = byDay[r.day] || []).push(r);
+      });
+      Object.keys(byDay).forEach(function (day) {
+        var n = expiryNotice(byDay[day], Number(day), ps);
+        n.ts = byDay[day][0].ts;
+        out.push(n);
+      });
+    }
     return out.sort(function (a, b) { return a.ts - b.ts; });
+  }
+
+  /* Comprimés périmés à jeter : on regarde le stock RÉEL du moment (pas de prévision).
+     Chaque jour, tant qu'un lot est périmé et qu'il en reste dans le stock, un rappel est prévu.
+     L'appli refait ce calcul à chaque ouverture et à chaque « Fait » : dès que le lot est épuisé ou « jeté », les rappels disparaissent.
+     [{ drug, lot, day, ts, expired (déjà périmé aujourd'hui), count, text }] */
+  function expiredReminders(data, now, horizonDays) {
+    var out = [], set = data.pharmacySettings || defaultPharmacySettings();
+    var today = startOfDay(now), horizon = horizonDays == null ? 7 : horizonDays;
+    (data.drugs || []).forEach(function (d) {
+      var lots = lotsAt(d, now, data);
+      (lots || []).forEach(function (l) {
+        var e = expiryDay(l);
+        if (e == null || !(l.count > 0.0001)) return;
+        var first = addDays(e, 1);
+        var text = d.name + ' : ' + fmtNum(l.count) + (l.count > 1 ? ' comprimés' : ' comprimé') + (l.strength ? ' de ' + l.strength : '') + (l.count > 1 ? ' périmés' : ' périmé') + ' (' + fmtExpiry(l) + ')';
+        var base = { drug: d, lot: l, count: l.count, expired: first <= today, text: text };
+        for (var day = Math.max(first, today); day <= addDays(today, horizon); day = addDays(day, 1)) {
+          out.push(Object.assign({ day: day, ts: atTime(day, set.time) }, base));
+        }
+      });
+    });
+    return out.sort(function (a, b) { return a.day - b.day; });
+  }
+
+  /* Notification (ou bannière) « à jeter » pour une liste de rappels d'un même jour */
+  function expiryNotice(list, day, ps) {
+    ps = ps || defaultPharmacySettings();
+    var body = list.map(function (r) { return r.text; }).join(' · ');
+    var sticky = ps.expirySticky !== false;
+    var title = list.length > 1 ? 'Médicaments périmés : à jeter' : 'Médicament périmé : à jeter';
+    var lots = list.map(function (r) { return { drugId: r.drug.id, lotId: r.lot.id }; });
+    return {
+      kind: 'expiry', title: title, body: body, mode: ps.mode, sound: ps.sound, repeat: 0, repeats: [], sticky: sticky,
+      extra: { kind: 'expiry', day: day, key: 'expiry:' + day, lots: lots, title: title, body: body, mode: ps.mode, sound: ps.sound, sticky: sticky }
+    };
+  }
+
+  /* Bannière de l'accueil : comprimés périmés encore en stock aujourd'hui (sauf « Rappel demain » choisi aujourd'hui) */
+  function expiryBanner(data, now) {
+    var today = startOfDay(now);
+    if (data.expiryMute && today <= data.expiryMute) return null;
+    var seen = {}, list = expiredReminders(data, now, 0).filter(function (r) {
+      var k = r.drug.id + '|' + r.lot.id;
+      if (!r.expired || seen[k]) return false;
+      seen[k] = 1; return true;
+    });
+    return list.length ? expiryNotice(list, today, data.pharmacySettings) : null;
+  }
+
+  /* « Fait » sur la notification des périmés : retire les lots encore en stock */
+  function discardLots(data, lots, now) {
+    var n = 0;
+    (lots || []).forEach(function (x) {
+      var d = (data.drugs || []).filter(function (y) { return y.id === x.drugId; })[0];
+      if (d && discardLot(d, x.lotId, now, data)) n++;
+    });
+    return n;
+  }
+
+  /* Prises en retard aujourd'hui : heure passée, médicaments prévus, pas encore « Fait » */
+  function lateSlots(data, now) {
+    var today = startOfDay(now), out = [];
+    SLOT_KEYS.forEach(function (k) {
+      var cfg = (data.slots || {})[k];
+      if (!cfg || !cfg.enabled || atTime(today, cfg.time) > now || takenOn(data, k, today)) return;
+      var list = slotDrugs(data, k, today, now);
+      if (list.length) out.push({ slot: k, ts: atTime(today, cfg.time), list: list, cfg: cfg });
+    });
+    return out;
+  }
+
+  /* « Je les ai jetés » : retire un lot du stock */
+  function discardLot(drug, lotId, now, data) {
+    var lots = lotsAt(drug, now, data);
+    if (!lots) return false;
+    if (!lots.some(function (l) { return l.id === lotId && l.count > 0; })) return false;
+    var keep = lots.filter(function (l) { return l.id !== lotId && l.count > 0; });
+    var clean = cleanLots(keep, drug.strength);
+    drug.stock = { asOf: now, lots: clean, count: lotsTotal(clean) };
+    return true;
   }
 
   /* ---------- Infos sur les médicaments (action, effets indésirables) ---------- */
@@ -1075,6 +1468,85 @@
     return null;
   }
 
+
+  /* ---------- Changement de traitement noté (calendrier ou chat) -> onglet Traitements ----------
+     Début : ajoute le traitement (ou le ressort des anciens médicaments) ; Arrêt : le range dans les anciens ;
+     Dose modifiée : la nouvelle dose (dernière valeur en mg du texte, ex. « de 50 mg à 100 mg ») devient la dose de chaque prise.
+     Renvoie { action: 'added'|'restored'|'stopped'|'dose'|'none', drug, text } */
+  function lastStrength(text) {
+    var re = /(\d+(?:[.,]\d+)?)\s*(mg|g|µg|μg|mcg)\b/gi, m, last = null;
+    while ((m = re.exec(String(text || '')))) last = m;
+    return last ? cleanStrength(last[1] + ' ' + last[2]) : '';
+  }
+
+  function applyTreatmentChange(data, ch, now) {
+    now = now || Date.now();
+    var name = String(ch && ch.name || '').trim();
+    if (!name) return { action: 'none', text: '' };
+    var drug = matchDrug(data, name);
+    var old = null;
+    (data.oldDrugs || []).forEach(function (o) { if (!old && normName(o.name) === normName(name)) old = o; });
+    var how = ch.how || '';
+    var dose = lastStrength(ch.detail);
+    var day = startOfDay(ch.ts || now);
+
+    if (how === 'Arrêt') {
+      if (!drug) return { action: 'none', text: '' };
+      archiveDrug(data, drug.id, ch.ts || now);
+      return { action: 'stopped', drug: drug, text: drug.name + ' rangé dans les anciens médicaments (Réglages).' };
+    }
+    if (how === 'Début' && !drug) {
+      if (old) {
+        drug = restoreDrug(data, old.id, now);
+        if (dose) setDose(drug, dose, day);
+        return { action: 'restored', drug: drug, text: drug.name + ' remis dans tes traitements' + (dose ? ' à ' + dose : '') + '.' };
+      }
+      drug = newDrug({ name: name, strength: dose });
+      data.drugs.push(drug);
+      return { action: 'added', drug: drug, text: name + (dose ? ' ' + dose : '') + ' ajouté dans Traitements : choisis ses prises dans sa fiche.' };
+    }
+    if ((how === 'Dose modifiée' || how === 'Début') && drug && dose) {
+      if (cleanStrength(drug.strength) === dose && !(drug.steps || []).some(function (st) { return st.dose; })) return { action: 'none', drug: drug, text: '' };
+      setDose(drug, dose, day);
+      return { action: 'dose', drug: drug, text: drug.name + ' passé à ' + dose + ' par prise dans Traitements.' };
+    }
+    return { action: 'none', drug: drug, text: '' };
+  }
+
+  /* Nouvelle dose par prise à partir du jour day :
+     dose fixe -> le dosage du traitement devient cette dose (le stock compose avec ce que tu as, ex. 2×50 mg) ;
+     prise progressive -> l'étape en cours s'arrête la veille et une dernière étape à cette dose commence. */
+  function setDose(drug, dose, day) {
+    var steps = drug.steps || [];
+    var progressive = steps.length > 1 || steps.some(function (st) { return st.dose; });
+    var slots = drug.slots || [];
+    if (!progressive) {
+      var st0 = steps[0] || { until: '', doses: {} };
+      var allOne = slots.every(function (k) { return !st0.doses || st0.doses[k] == null || Number(st0.doses[k]) === 1; });
+      var oldMg = strengthMg(drug.strength), newMg = strengthMg(dose);
+      if (!allOne && oldMg && newMg) {
+        /* ex. 2 comprimés de 25 mg par prise -> 2 comprimés de 50 mg pour 100 mg : on garde le nombre, on ajuste le dosage */
+        var n = slots.length ? Number(st0.doses[slots[0]]) || 1 : 1;
+        drug.strength = cleanStrength(String(newMg / n).replace('.', ',') + ' mg');
+      } else drug.strength = dose;
+      drug.steps = [{ until: '', doses: st0.doses || {}, dose: '' }];
+      return;
+    }
+    var keep = [];
+    for (var i = 0; i < steps.length; i++) {
+      var u = steps[i].until ? parseYmd(steps[i].until) : null;
+      if (u != null && u < day) { keep.push(steps[i]); continue; }
+      var prevEnd = addDays(day, -1);
+      var startOfStep = i === 0 ? -Infinity : addDays(parseYmd(steps[i - 1].until), 1);
+      if (startOfStep <= prevEnd) keep.push(Object.assign({}, steps[i], { until: ymd(prevEnd) }));
+      break;
+    }
+    var doses = {};
+    slots.forEach(function (k) { doses[k] = 1; });
+    keep.push({ until: '', doses: doses, dose: dose });
+    drug.steps = keep;
+  }
+
   /* ---------- Sauvegarde / import ---------- */
 
   function emptyData() {
@@ -1125,7 +1597,7 @@
       y.slots = (Array.isArray(x.slots) ? x.slots : []).filter(function (k) { return SLOT_KEYS.indexOf(k) >= 0; });
       y.sideEffects = cleanList(x.sideEffects, 30);
       y.every = cleanEvery(x.every);
-      if (!(y.stock && isFinite(Number(y.stock.count)) && isFinite(Number(y.stock.asOf)))) y.stock = null;
+      y.stock = cleanStock(x.stock, y.strength);
       return y;
     }
     if (Array.isArray(obj.drugs)) {
@@ -1136,6 +1608,7 @@
         var y = cleanDrug(x);
         y.stoppedAt = isFinite(Number(x.stoppedAt)) ? Number(x.stoppedAt) : Date.now();
         y.stockLeft = x.stockLeft != null && isFinite(Number(x.stockLeft)) ? Number(x.stockLeft) : null;
+        y.lotsLeft = Array.isArray(x.lotsLeft) ? cleanLots(x.lotsLeft, y.strength) : null;
         y.diseaseNames = cleanList(x.diseaseNames, 20);
         return y;
       });
@@ -1153,6 +1626,7 @@
       d.pharmacySettings = Object.assign(d.pharmacySettings, obj.pharmacySettings);
     }
     if (obj.causes && typeof obj.causes === 'object') d.causes = obj.causes;
+    if (isFinite(Number(obj.expiryMute)) && obj.expiryMute) d.expiryMute = Number(obj.expiryMute);
     return d;
   }
 
@@ -1165,6 +1639,8 @@
     var rec = JSON.parse(JSON.stringify(d));
     rec.stoppedAt = now;
     rec.stockLeft = stockAt(d, now, data);
+    var ll = lotsAt(d, now, data);
+    rec.lotsLeft = ll ? cleanLots(ll.filter(function (l) { return l.count > 0; }), d.strength) : null;
     rec.diseaseNames = (data.diseases || []).filter(function (x) { return (d.diseaseIds || []).indexOf(x.id) >= 0; }).map(function (x) { return x.name; });
     list.splice(i, 1);
     data.oldDrugs = data.oldDrugs || [];
@@ -1180,13 +1656,19 @@
     var ids = (data.diseases || []).map(function (x) { return x.id; });
     var d = newDrug(rec);
     d.diseaseIds = (rec.diseaseIds || []).filter(function (k) { return ids.indexOf(k) >= 0; });
-    d.stock = rec.stockLeft != null ? { count: rec.stockLeft, asOf: now } : null;
+    if (rec.lotsLeft && rec.lotsLeft.length) d.stock = { asOf: now, lots: cleanLots(rec.lotsLeft, d.strength), count: lotsTotal(rec.lotsLeft) };
+    else d.stock = rec.stockLeft != null ? { count: rec.stockLeft, asOf: now } : null;
     data.drugs.push(d);
     return d;
   }
 
   return {
     archiveDrug: archiveDrug,
+    expiryBanner: expiryBanner,
+    discardLots: discardLots,
+    lateSlots: lateSlots,
+    applyTreatmentChange: applyTreatmentChange,
+    lastStrength: lastStrength,
     restoreDrug: restoreDrug,
     cleanIcon: cleanIcon,
     HOUR: HOUR,
@@ -1237,6 +1719,25 @@
     medQty: medQty,
     matchDrug: matchDrug,
     stockAt: stockAt,
+    expiredReminders: expiredReminders,
+    discardLot: discardLot,
+    lotsAt: lotsAt,
+    forecast: forecast,
+    planIntake: planIntake,
+    planText: planText,
+    doseShown: doseShown,
+    strengthMg: strengthMg,
+    cleanStrength: cleanStrength,
+    cleanLots: cleanLots,
+    cleanStock: cleanStock,
+    lotsTotal: lotsTotal,
+    expiryDay: expiryDay,
+    fmtExpiry: fmtExpiry,
+    fmtCount: fmtCount,
+    slotRepeats: slotRepeats,
+    delayText: delayText,
+    RX_KEYS: RX_KEYS,
+    guessRx: guessRx,
     stockInfo: stockInfo,
     dosesText: dosesText,
     posologyText: posologyText,

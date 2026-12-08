@@ -39,7 +39,10 @@
         SOUNDS.forEach(function (s) {
           jobs.push(LN.createChannel({ id: 'v3_' + s, name: 'Rappels de prise : ' + LABEL[s], description: 'Rappel bien visible avec le son « ' + LABEL[s] + ' »', importance: 5, visibility: 1, vibration: true, sound: s + '.wav' }));
         });
-        jobs.push(LN.registerActionTypes({ types: [{ id: 'PRISE', actions: [{ id: 'fait', title: 'Fait' }, { id: 'reporter', title: 'Reporter' }] }] }));
+        jobs.push(LN.registerActionTypes({ types: [
+          { id: 'PRISE', actions: [{ id: 'fait', title: 'Fait' }, { id: 'reporter', title: 'Reporter' }] },
+          { id: 'PERIME', actions: [{ id: 'fait', title: 'Fait' }, { id: 'demain', title: 'Rappel demain' }] }
+        ] }));
         return Promise.all(jobs.map(function (j) { return Promise.resolve(j).catch(function (e) { note(e); }); }));
       }).catch(function (e) { note(e); });
     }
@@ -49,6 +52,10 @@
   /* Notification plus grande : titre en majuscules, un médicament par ligne, texte déplié (BigText) */
   function bigText(n) {
     var body = String(n.body || '');
+    if (n.kind === 'expiry') {
+      return body.split(' · ').map(function (p) { return '• ' + p; }).join('\n') +
+        '\n\nÀ rapporter à la pharmacie. Appuie sur « Fait » une fois jetés, ou sur « Rappel demain ».';
+    }
     if (n.kind !== 'slot') return body;
     var parts = body.split(' · ');
     var isList = parts.length > 1 || /\d/.test(body);
@@ -57,21 +64,67 @@
   }
 
   function build(n, id, at) {
-    var slot = n.kind === 'slot';
+    var slot = n.kind === 'slot', exp = n.kind === 'expiry';
     var o = {
-      id: id, title: slot ? '🧬 ' + String(n.title || '').toUpperCase() : n.title, body: n.body, channelId: channelFor(n.mode, n.sound),
+      id: id, title: slot ? '🧬 ' + String(n.title || '').toUpperCase() : exp ? '🗑️ ' + String(n.title || '').toUpperCase() : n.title, body: n.body, channelId: channelFor(n.mode, n.sound),
       smallIcon: 'ic_stat_pill', iconColor: '#6d7dff',
       schedule: { at: new Date(at), allowWhileIdle: true }
     };
-    if (slot) { o.largeBody = bigText(n); o.summaryText = 'Suivi Santé'; }
+    if (slot || exp) { o.largeBody = bigText(n); o.summaryText = 'Suivi Santé'; }
+    /* texte long : affiché en entier quand on déplie la notification */
+    else if (String(n.body || '').length > 40) { o.largeBody = n.body; o.summaryText = 'Suivi Santé'; }
+    /* Médicaments périmés : même format que les prises, avec « Fait » et « Rappel demain » */
+    if (exp && n.extra) { o.actionTypeId = 'PERIME'; o.extra = n.extra; if (n.sticky !== false) { o.ongoing = true; o.autoCancel = false; } }
     if (n.kind === 'slot' && n.extra) { o.actionTypeId = 'PRISE'; o.extra = n.extra; }
+    /* Rappel de prise « collant » : il reste affiché tant qu'on n'a pas appuyé sur « Fait » (ou « Reporter ») */
+    if (n.kind === 'slot' && n.sticky !== false) { o.ongoing = true; o.autoCancel = false; }
     return o;
   }
 
-  function cancelByKey(key) {
-    return LN.getPending().then(function (p) {
-      var ids = ((p && p.notifications) || []).filter(function (x) { return x.extra && x.extra.key === key; }).map(function (x) { return { id: x.id }; });
-      return ids.length ? LN.cancel({ notifications: ids }) : null;
+  /* Identifiants fixes par prise et par jour : on sait toujours retrouver TOUTES les notifications d'une prise,
+     qu'elles soient encore à venir ou déjà affichées.
+     100000 + jour * 100 + prise * 25 + n° du rappel (0 = premier, 1… = répétitions, 24 = rappel reporté) */
+  var SLOTS = ['morning', 'noon', 'evening'];
+  var SNOOZE_IDX = 24;
+  function slotBase(slot, day) {
+    var s = SLOTS.indexOf(slot);
+    if (s < 0) return null;
+    var dn = Math.round(Number(day) / 86400000);
+    if (!isFinite(dn)) return null;
+    return 100000 + (((dn % 4000) + 4000) % 4000) * 100 + s * 25;
+  }
+  /* Médicaments périmés : une notification par jour, 700000 + jour */
+  function expiryId(day) {
+    var dn = Math.round(Number(day) / 86400000);
+    return isFinite(dn) ? 700000 + (((dn % 4000) + 4000) % 4000) : null;
+  }
+  var testIds = {};
+  function idsForKey(key) {
+    return baseIdsForKey(key).concat(testIds[key] || []);
+  }
+  function baseIdsForKey(key) {
+    var p = String(key || '').split(':');
+    if (p[0] === 'expiry') { var e = expiryId(p[1]); return e == null ? [] : [{ id: e }]; }
+    var base = slotBase(p[0], p[1]), out = [];
+    if (base == null) return out;
+    for (var i = 0; i <= SNOOZE_IDX; i++) out.push({ id: base + i });
+    return out;
+  }
+
+  /* Retire toutes les notifications d'une prise : celles programmées ET celles déjà affichées */
+  function cancelByKey(key, keepSnooze) {
+    var ids = idsForKey(key);
+    if (keepSnooze) { var sn = baseIdsForKey(key)[SNOOZE_IDX]; ids = ids.filter(function (x) { return !sn || x.id !== sn.id; }); }
+    var extra = LN.getPending().then(function (p) {
+      /* anciennes notifications (numérotées avant cette version) */
+      return ((p && p.notifications) || []).filter(function (x) { return x.extra && x.extra.key === key && ids.every(function (y) { return y.id !== x.id; }); }).map(function (x) { return { id: x.id }; });
+    }).catch(function () { return []; });
+    return extra.then(function (old) {
+      var all = ids.concat(old);
+      if (!all.length) return null;
+      return Promise.resolve(LN.cancel({ notifications: all })).catch(function (e) { note(e); }).then(function () {
+        return LN.removeDeliveredNotifications ? LN.removeDeliveredNotifications({ notifications: all }) : null;
+      }).catch(function (e) { note(e); });
     });
   }
 
@@ -80,6 +133,9 @@
     LN.addListener('localNotificationActionPerformed', function (ev) {
       var extra = ev && ev.notification && ev.notification.extra;
       if (!extra || ev.actionId === 'tap') return;
+      /* « Fait » ou « Reporter » sur l'une : on enlève tout de suite les autres notifications de la même prise */
+      if (extra.key && (ev.actionId === 'fait' || ev.actionId === 'demain')) cancelByKey(extra.key).catch(function () { /* sans importance */ });
+      else if (extra.key && LN.removeDeliveredNotifications) Promise.resolve(LN.removeDeliveredNotifications({ notifications: idsForKey(extra.key) })).catch(function () { /* sans importance */ });
       if (window.__suiviNotifAction) window.__suiviNotifAction(ev.actionId, extra);
       else (window.__suiviPending = window.__suiviPending || []).push({ actionId: ev.actionId, extra: extra });
     });
@@ -96,25 +152,39 @@
             return pend.length ? LN.cancel({ notifications: pend.map(function (x) { return { id: x.id }; }) }) : null;
           }).catch(function (e) { note(e); });
         }).then(function () {
-          var out = [], id = 1;
+          var out = [], ph = 600000, now = Date.now();
           (list || []).forEach(function (n) {
-            out.push(build(n, id++, n.ts));
-            if (n.repeat) out.push(build(n, id++, n.ts + n.repeat * 60000));
+            var base = n.kind === 'slot' && n.extra ? slotBase(n.extra.slot, n.extra.day) : n.kind === 'expiry' && n.extra ? expiryId(n.extra.day) : null;
+            var reps = Array.isArray(n.repeats) ? n.repeats : (n.repeat ? [n.repeat] : []);
+            var times = [n.ts].concat(reps.slice(0, SNOOZE_IDX - 1).map(function (m) { return n.ts + m * 60000; }));
+            times.forEach(function (at, i) {
+              if (at <= now + 2000) return; /* déjà passé */
+              out.push(build(n, base != null ? base + i : ph++, at));
+            });
           });
-          return out.length ? LN.schedule({ notifications: out.slice(0, 60) }) : null;
+          /* rappels « collants » des jours passés restés affichés : on les retire (la journée est finie) */
+          var stale = [], d0 = new Date(); d0.setHours(0, 0, 0, 0);
+          for (var back = 1; back <= 7; back++) {
+            var dd = new Date(d0); dd.setDate(dd.getDate() - back);
+            SLOTS.concat(['expiry']).forEach(function (k) { stale = stale.concat(idsForKey(k + ':' + dd.getTime())); });
+          }
+          if (LN.removeDeliveredNotifications) Promise.resolve(LN.removeDeliveredNotifications({ notifications: stale })).catch(function () { /* sans importance */ });
+          out.sort(function (a, b) { return a.schedule.at - b.schedule.at; });
+          return out.length ? LN.schedule({ notifications: out.slice(0, 200) }) : null;
         }).then(function () { lastErr = ''; }).catch(function (e) { note(e); });
       };
       queue = queue.then(run, run);
       return queue;
     },
-    /* « Reporter » : même rappel dans N minutes (et on retire le rappel répété du même moment) */
+    /* « Reporter » : même rappel dans N minutes (on retire les autres rappels de cette prise, affichés ou à venir) */
     snooze: function (extra, minutes) {
       var at = Date.now() + minutes * 60000;
       setup().then(function () { return cancelByKey(extra.key); }).then(function () {
-        return LN.schedule({ notifications: [build({ kind: 'slot', title: extra.title, body: extra.body, mode: extra.mode, sound: extra.sound, extra: Object.assign({}, extra, { snooze: true }) }, 998000 + Math.floor(Math.random() * 999), at)] });
+        var base = slotBase(extra.slot, extra.day);
+        return LN.schedule({ notifications: [build({ kind: 'slot', title: extra.title, body: extra.body, mode: extra.mode, sound: extra.sound, sticky: extra.sticky, extra: Object.assign({}, extra, { snooze: true }) }, base != null ? base + SNOOZE_IDX : 998000 + Math.floor(Math.random() * 999), at)] });
       }).catch(function () { /* sans importance */ });
     },
-    /* « Fait » : on retire les rappels encore en attente pour cette prise */
+    /* « Fait » : on retire tous les rappels de cette prise, affichés ou encore à venir */
     cancelKey: function (key) { setup().then(function () { return cancelByKey(key); }).catch(function () { /* sans importance */ }); },
     /* État des rappels, pour l'écran « Rappels sur ce téléphone » dans Réglages */
     diagnose: function () {
@@ -139,7 +209,10 @@
     /* Bouton « Tester » : notification dans une seconde */
     show: function (n) {
       setup().then(function () {
-        return LN.schedule({ notifications: [build(n, 999000 + Math.floor(Math.random() * 999), Date.now() + 1200)] });
+        var tid = 999000 + Math.floor(Math.random() * 999);
+        /* notification de test : on la retient pour pouvoir l'effacer avec « Fait » */
+        if (n.extra && n.extra.key) (testIds[n.extra.key] = testIds[n.extra.key] || []).push({ id: tid });
+        return LN.schedule({ notifications: [build(n, tid, Date.now() + 1200)] });
       }).catch(function (e) {
         note(e);
         try { window.dispatchEvent(new CustomEvent('suivi-notif-error', { detail: lastErr })); } catch (x) { /* sans importance */ }

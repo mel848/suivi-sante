@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Suivi Santé</title>
 <meta name="theme-color" content="#121212">
 <style>
@@ -204,7 +205,7 @@ label.field { display: block; margin: 0 0 12px; }
 label.field > span.lbl, .field > span.lbl { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
 .field { margin: 0 0 12px; }
 
-input[type="text"], input[type="password"], input[type="datetime-local"], input[type="date"], input[type="time"], input[type="number"], select, textarea {
+input[type="text"], input[type="password"], input[type="datetime-local"], input[type="date"], input[type="month"], input[type="time"], input[type="number"], select, textarea {
   width: 100%; font: inherit; color: var(--ink);
   background: var(--field); border: 1px solid var(--line); border-radius: 12px;
   padding: 11px 12px; min-height: 46px;
@@ -654,7 +655,7 @@ h3.with-ico, .nm.with-ico { display: flex; align-items: center; gap: 10px; min-w
 [data-ambiance="nuit"] .chip { background: rgba(30,40,95,.6); border-color: rgba(120,140,255,.38); border-radius: 99px; }
 [data-ambiance="nuit"] .chip.on { background-image: var(--neon); color: #fff; border-color: transparent; }
 [data-ambiance="nuit"] input[type="text"], [data-ambiance="nuit"] input[type="password"], [data-ambiance="nuit"] input[type="datetime-local"],
-[data-ambiance="nuit"] input[type="date"], [data-ambiance="nuit"] input[type="time"], [data-ambiance="nuit"] input[type="number"],
+[data-ambiance="nuit"] input[type="date"], [data-ambiance="nuit"] input[type="month"], [data-ambiance="nuit"] input[type="time"], [data-ambiance="nuit"] input[type="number"],
 [data-ambiance="nuit"] select, [data-ambiance="nuit"] textarea { background: rgba(10,15,44,.8); border-color: rgba(120,140,255,.35); color: var(--ink); }
 [data-ambiance="nuit"] .msg.ai .bubble { background: linear-gradient(155deg, rgba(60,80,170,.32), rgba(14,20,50,.7)); border-color: rgba(120,140,255,.3); }
 [data-ambiance="nuit"] .ico { background: rgba(90,110,255,.18); border: 1px solid rgba(130,150,255,.4); color: #b4c0ff; box-shadow: 0 0 14px rgba(90,110,255,.25); }
@@ -742,7 +743,7 @@ h3.with-ico, .nm.with-ico { display: flex; align-items: center; gap: 10px; min-w
 [data-ambiance="nuit"] .chip { background: rgba(30,45,120,.4); border: 1px solid rgba(130,160,255,.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 0 10px rgba(80,110,255,.25); }
 [data-ambiance="nuit"] .msg.ai .bubble { background: rgba(20,30,85,.5); background-image: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,0) 50%); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(130,160,255,.5); box-shadow: 0 0 16px rgba(80,110,255,.25); }
 [data-ambiance="nuit"] .send { box-shadow: 0 0 24px rgba(110,130,255,.9); }
-[data-ambiance="nuit"] input[type="text"], [data-ambiance="nuit"] input[type="password"], [data-ambiance="nuit"] input[type="datetime-local"], [data-ambiance="nuit"] input[type="date"],
+[data-ambiance="nuit"] input[type="text"], [data-ambiance="nuit"] input[type="password"], [data-ambiance="nuit"] input[type="datetime-local"], [data-ambiance="nuit"] input[type="date"], [data-ambiance="nuit"] input[type="month"],
 [data-ambiance="nuit"] input[type="time"], [data-ambiance="nuit"] input[type="number"], [data-ambiance="nuit"] select, [data-ambiance="nuit"] textarea {
   background: rgba(8,12,40,.6); border: 1px solid rgba(130,160,255,.5); box-shadow: 0 0 10px rgba(80,110,255,.15) inset;
 }
@@ -864,7 +865,7 @@ h3.with-ico, .nm.with-ico { display: flex; align-items: center; gap: 10px; min-w
 [data-ambiance="nuit"] .chip { background: rgba(24,34,100,.35); border-color: rgba(120,145,230,.3); box-shadow: none; }
 [data-ambiance="nuit"] .msg.ai .bubble { background-color: rgba(14,20,64,.55); border-color: rgba(120,145,230,.26); box-shadow: none; }
 [data-ambiance="nuit"] .send { background-image: linear-gradient(100deg, #2a63c9, #6842c4); box-shadow: 0 0 12px rgba(90,100,230,.55); }
-[data-ambiance="nuit"] input[type="text"], [data-ambiance="nuit"] input[type="password"], [data-ambiance="nuit"] input[type="datetime-local"], [data-ambiance="nuit"] input[type="date"],
+[data-ambiance="nuit"] input[type="text"], [data-ambiance="nuit"] input[type="password"], [data-ambiance="nuit"] input[type="datetime-local"], [data-ambiance="nuit"] input[type="date"], [data-ambiance="nuit"] input[type="month"],
 [data-ambiance="nuit"] input[type="time"], [data-ambiance="nuit"] input[type="number"], [data-ambiance="nuit"] select, [data-ambiance="nuit"] textarea { background: rgba(5,8,30,.7); border-color: rgba(115,140,230,.3); box-shadow: none; }
 [data-ambiance="nuit"] input:focus, [data-ambiance="nuit"] select:focus, [data-ambiance="nuit"] textarea:focus { border-color: #7f98e8; box-shadow: 0 0 8px rgba(100,130,230,.4); }
 [data-ambiance="nuit"] .sheet { background: rgba(7,10,38,.85); border-color: rgba(120,145,230,.35); box-shadow: 0 -10px 40px rgba(40,60,190,.25); }
@@ -931,6 +932,63 @@ h3.with-ico, .nm.with-ico { display: flex; align-items: center; gap: 10px; min-w
 .lightbox.zoom img { width: 135%; max-width: none; margin: 0; }
 .btn.armed { border-color: #ff6b7a; color: #ff8a96; }
 
+/* Recherche */
+.search-btn { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--field); color: var(--muted, inherit); font: inherit; text-align: left; }
+.search-btn .ico { width: 24px; height: 24px; background: none !important; border: 0 !important; box-shadow: none !important; }
+.search-btn .ico svg { width: 18px; height: 18px; }
+.search-results { display: flex; flex-direction: column; gap: 6px; }
+.msg.flash .bubble { outline: 3px solid var(--accent); outline-offset: 2px; transition: outline-color .4s; }
+input[type="search"] { width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font: inherit; }
+[data-ambiance="nuit"] input[type="search"] { background: rgba(10,15,44,.8); border-color: rgba(120,140,255,.35); }
+
+.chat-search { min-width: 48px; width: 48px; height: 48px; padding: 0; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.chat-search svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Stock par dosage (lots) */
+.lot-row { display: grid; grid-template-columns: 82px auto 1fr 40px; grid-template-areas: "qty de str del" "exp exp exp exp"; gap: 6px 8px; align-items: end; padding: 10px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.lot-row > .lot-cell:nth-of-type(1) { grid-area: qty; }
+.lot-row > .lot-de { grid-area: de; padding-bottom: 14px; color: var(--muted, #9aa3c7); }
+.lot-row > .lot-cell.grow { grid-area: str; min-width: 0; }
+.lot-row > .lot-cell:nth-of-type(3) { grid-area: exp; }
+.lot-row > .icon-btn { grid-area: del; align-self: end; margin-bottom: 4px; }
+.lot-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lot-cell input { width: 100%; min-width: 0; }
+.lot-row .strength-row select { width: 72px; }
+.drug-block { padding: 8px 0 12px; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.drug-block:last-child { border-bottom: 0; }
+.drug-block-name { font-weight: 700; margin-bottom: 2px; }
+.drug-block .btn.small { margin-top: 8px; }
+.quick-qty { align-items: center; margin-top: 10px; }
+.custom-delay { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.custom-delay input { width: 90px; flex: none; }
+.custom-delay select { width: auto; flex: none; }
+.custom-delay[hidden] { display: none; }
+.drug-pick { display: block; width: 100%; text-align: left; font: inherit; font-weight: 700; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.drug-pick.on { border-color: color-mix(in srgb, #6d7dff 70%, transparent); background: color-mix(in srgb, #6d7dff 14%, transparent); }
+.drug-qty .drug-block { border-bottom: 0; padding: 4px 0; }
+.drug-details { padding: 2px 4px 8px; }
+.drug-details[hidden] { display: none; }
+/* Titre des fenêtres : reste lisible quand on fait défiler (le contenu ne passe plus dessous) */
+[data-ambiance="nuit"] .sheet-head { background: #0a0f33; box-shadow: 0 8px 12px -6px rgba(10,15,51,.9); }
+
+/* Bannières de l'accueil (prise en retard, périmés à jeter) : compactes, verre teinté de rouge */
+.alert-banner { margin: 0 0 10px; padding: 10px 12px 10px 14px; border-radius: 18px; color: var(--ink);
+  background: linear-gradient(135deg, rgba(232,52,118,.62), rgba(192,42,118,.48));
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(240,125,172,.65); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 6px 24px rgba(215,50,125,.32); }
+.ab-top { display: none; }
+.ab-title { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: .92rem; margin: 0 0 1px; color: #ffc6dc; }
+.ab-title::before { content: ''; width: 7px; height: 7px; flex: none; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #f07ab4; animation: abpulse 1.8s ease-in-out infinite; }
+@keyframes abpulse { 50% { opacity: .35; } }
+.ab-body { font-size: .85rem; line-height: 1.35; color: var(--ink); opacity: .9; overflow-wrap: anywhere; }
+.ab-actions { display: flex; gap: 8px; margin-top: 8px; }
+.ab-btn { flex: 1; min-height: 34px; padding: 4px 10px; border-radius: 11px; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer;
+  color: #fff; background: rgba(255,255,255,.10); border: 1px solid rgba(245,165,200,.5); }
+.ab-btn.main { background: rgba(228,60,128,.64); border-color: rgba(245,155,195,.8); color: #fff; }
+.ab-btn:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) { .ab-title::before { animation: none; } }
+@media (prefers-color-scheme: light) { :root:not([data-ambiance="nuit"]) .ab-title { color: #b0123a; } :root:not([data-ambiance="nuit"]) .ab-btn.main { color: #7a0a26; } }
+
 /* Habillage de la démo uniquement (colonne de téléphone, bandeau, notification simulée) */
 :root { --col: 430px; --outer: #e4e4e8; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --outer: #0a0a0a; } }
@@ -956,6 +1014,8 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
 #demo-notif .acts:empty { display: none; }
 #demo-notif .acts button { flex: 1; border: 1px solid var(--line); background: var(--accent-soft); color: var(--ink); border-radius: 10px; padding: 8px; font: inherit; font-weight: 700; cursor: pointer; }
 
+#demo-notif .b { white-space: pre-line; }
+
 </style>
 <div class="demo-bar"><span><strong>Démo</strong> · données fictives, IA simulée, rien n’est conservé</span><button id="demo-reset" type="button">Remettre à zéro</button></div>
 <header class="topbar">
@@ -969,6 +1029,9 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
   <div class="composer" id="composer" hidden>
     <div class="quickadd" id="quickadd"></div>
     <form class="composer-row" id="chat-form" autocomplete="off">
+      <button class="btn chat-search" id="chat-search" type="button" aria-label="Rechercher dans la conversation">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      </button>
       <textarea id="chat-input" rows="1" placeholder="Raconte ce que tu ressens, une prise, une question…" aria-label="Ton message"></textarea>
       <button class="btn primary send" id="chat-send" type="submit" aria-label="Envoyer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -1400,7 +1463,7 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
       '  • symptom : symptôme ou douleur ressentie. "name" court (ex. "Maux de tête"). "intensity" sur 10 seulement si elle est donnée. "duration" si elle est dite (ex. "2 h", "toute la matinée"). "detail" pour une précision utile.\n' +
       '  • medication : médicament pris ponctuellement (en plus du traitement de fond). "dose" si dite (ex. "1 g", "2 comprimés"). "qty" = nombre de comprimés, gélules ou sachets pris (ex. 2) si le nombre est dit, sinon null. "detail" pour la raison de la prise si elle est dite.\n' +
       '  • treatment : CHANGEMENT du traitement de fond (début, arrêt, nouvelle dose, changement de molécule). "name" = médicament, "detail" = ce qui change (ex. "de 10 mg à 20 mg", "arrêt").\n' +
-      '  • pharmacy : passage à la pharmacie pour renouveler ou récupérer le traitement. "name" = "Passage à la pharmacie", "detail" = "mensuelle" ou "trimestrielle" si la personne le précise.\n' +
+      '  • pharmacy : passage à la pharmacie pour renouveler ou récupérer le traitement. "name" = "Passage à la pharmacie", "detail" = "hebdomadaire", "mensuelle" ou "trimestrielle" si la personne le précise.\n' +
       '  • note : toute autre information utile au suivi (sommeil, stress, repas, activité, rendez-vous médical). "name" = titre très court, "detail" = le texte.\n' +
       "- \"when\" : heure locale calculée à partir de la date et heure actuelles (« il y a 2h », « ce matin vers 8h », « hier soir »). Si rien n'est précisé, mets null (cela veut dire « maintenant »).\n\n" +
       "Règles de conversation :\n" +
@@ -1504,10 +1567,28 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
 
   function defaultSlots() {
     return {
-      morning: { enabled: true, time: '08:00', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false },
-      noon: { enabled: false, time: '12:30', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false },
-      evening: { enabled: true, time: '20:30', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false }
+      morning: { enabled: true, time: '08:00', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false, sticky: true },
+      noon: { enabled: false, time: '12:30', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false, sticky: true },
+      evening: { enabled: true, time: '20:30', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false, sticky: true }
     };
+  }
+
+  /* Rappels supplémentaires d'une prise : minutes après le premier rappel (ex. [10, 30]).
+     Ancien format : cfg.repeat = un seul délai. */
+  function slotRepeats(cfg) {
+    var src = cfg && Array.isArray(cfg.repeats) ? cfg.repeats : (cfg && Number(cfg.repeat) > 0 ? [cfg.repeat] : []);
+    var out = [];
+    src.forEach(function (m) {
+      m = Math.round(Number(m));
+      if (isFinite(m) && m >= 1 && m <= 720 && out.indexOf(m) < 0) out.push(m);
+    });
+    return out.sort(function (a, b) { return a - b; }).slice(0, 10);
+  }
+
+  function delayText(m) {
+    if (m < 60) return m + ' min';
+    var hh = Math.floor(m / 60), mm = m % 60;
+    return hh + ' h' + (mm ? ' ' + pad(mm) : '');
   }
 
   function defaultPharmacySettings() {
@@ -1642,12 +1723,30 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     data.taken = (data.taken || []).filter(function (x) { return !(x.slot === slot && x.day === day); });
   }
 
-  function slotDrugs(data, slot, dayTs) {
+  /* Médicaments d'une prise : [{ drug, dose (comprimés prévus), label (dose de l'étape), take (ex. "2×50 mg" selon le stock) }]
+     now et memo (facultatifs) servent à composer la prise avec le stock restant. */
+  function slotDrugs(data, slot, dayTs, now, memo) {
     var out = [];
+    now = now || Date.now();
+    var day = startOfDay(dayTs);
     (data.drugs || []).forEach(function (d) {
-      var dose = dosesOn(d, dayTs)[slot];
-      var st = activeStep(d, dayTs);
-      if (dose > 0) out.push({ drug: d, dose: dose, label: (st && st.dose) || '' });
+      var dose = dosesOn(d, day)[slot];
+      var st = activeStep(d, day);
+      if (!(dose > 0)) return;
+      var take = '';
+      if (d.stock && day >= startOfDay(now) && day <= addDays(startOfDay(now), 31)) {
+        var key = d.id + '|' + startOfDay(now);
+        var fc = memo && memo[key];
+        if (!fc) { fc = forecast(d, now, data, 32); if (memo) memo[key] = fc; }
+        var plan = fc && fc.plans[day + '|' + slot];
+        /* prise déjà faite aujourd'hui : on montre ce qu'elle aurait été avec le stock actuel */
+        if (fc && !plan && day === fc.today) {
+          var tmp = fc.lots.map(function (l) { return Object.assign({}, l); });
+          plan = planIntake(d, st, dose, tmp, day);
+          if (plan) take = planText(d, st, dose, plan, tmp);
+        } else if (plan) take = planText(d, st, dose, plan, fc.lots);
+      }
+      out.push({ drug: d, dose: dose, label: (st && st.dose) || '', take: take });
     });
     return out;
   }
@@ -1682,56 +1781,301 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     return t;
   }
 
-  /* Stock = comprimés connus à la date du stock, moins les prises CONFIRMÉES (« Fait ») depuis, moins les prises « si besoin » notées.
-     Une prise non confirmée n'est pas retirée : on la suppose oubliée plutôt que prise. */
-  function takenAmount(drug, data, dayTs, from) {
-    var day = startOfDay(dayTs), doses = dosesOn(drug, day), t = 0;
-    Object.keys(doses).forEach(function (k) {
-      var rec = takenOn(data, k, day);
-      if (rec && rec.ts >= from) t += doses[k];
+  /* ---------- Stock par dosage (lots) ----------
+     drug.stock = { asOf, count (total), lots: [{ id, strength:'50 mg', count, expiry:'AAAA-MM' ou '' }] }
+     Ancien format : { count, asOf } = comprimés du dosage du traitement (drug.strength).
+     Le stock restant = lots connus à asOf, moins les prises CONFIRMÉES (« Fait ») depuis, moins les prises « si besoin » notées.
+     Une prise non confirmée n'est pas retirée : on la suppose oubliée plutôt que prise.
+     Chaque prise est composée avec les comprimés disponibles (ex. 100 mg = 2 × 50 mg), en utilisant d'abord
+     ceux qui périment le plus tôt, puis les plus petits dosages (restes d'une ancienne posologie). */
+
+  /* "50 mg" -> 50 ; "1 g" -> 1000 ; "75 µg" -> 0,075 (null si illisible) */
+  function strengthMg(s) {
+    var m = /^\s*([0-9]+(?:[.,][0-9]+)?)\s*(mg|g|µg|μg|mcg|ug)?\b/i.exec(String(s == null ? '' : s));
+    if (!m) return null;
+    var n = Number(m[1].replace(',', '.'));
+    if (!isFinite(n) || n <= 0) return null;
+    var u = (m[2] || 'mg').toLowerCase();
+    if (u === 'g') return n * 1000;
+    if (u === 'µg' || u === 'μg' || u === 'mcg' || u === 'ug') return n / 1000;
+    return n;
+  }
+
+  /* "50,0 mg" -> "50 mg", "0.25mg" -> "0,25 mg" */
+  function cleanStrength(s) {
+    var m = /^\s*([0-9]+(?:[.,][0-9]+)?)\s*(mg|g|µg|μg|mcg|ug)?\s*$/i.exec(String(s == null ? '' : s));
+    if (!m) return String(s == null ? '' : s).trim();
+    var u = (m[2] || 'mg').toLowerCase();
+    if (u === 'mcg' || u === 'ug' || u === 'μg') u = 'µg';
+    return String(Number(m[1].replace(',', '.'))).replace('.', ',') + ' ' + u;
+  }
+
+  /* Dernier jour d'utilisation d'un lot (minuit local) ; null si pas de date de péremption */
+  function expiryDay(lot) {
+    var e = String((lot && lot.expiry) || '');
+    var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(e);
+    if (!m) return null;
+    if (m[3]) return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
+    return new Date(+m[1], +m[2], 0).getTime(); /* « 12/2027 » = jusqu'au 31 décembre 2027 */
+  }
+
+  function fmtExpiry(lot) {
+    var e = String((lot && lot.expiry) || '');
+    var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(e);
+    if (!m) return '';
+    return m[3] ? m[3] + '/' + m[2] + '/' + m[1] : m[2] + '/' + m[1];
+  }
+
+  function cleanLots(lots, fallbackStrength) {
+    var out = [];
+    (Array.isArray(lots) ? lots : []).forEach(function (l) {
+      if (!l) return;
+      var c = Number(l.count);
+      if (!isFinite(c) || c < 0) return;
+      var ex = /^\d{4}-\d{2}(-\d{2})?$/.test(String(l.expiry || '')) ? String(l.expiry) : '';
+      out.push({ id: l.id || uid(), strength: cleanStrength(l.strength || fallbackStrength || ''), count: Math.round(c * 100) / 100, expiry: ex });
     });
-    return t;
+    return out;
+  }
+
+  function lotsTotal(lots) {
+    var t = 0;
+    (lots || []).forEach(function (l) { t += Number(l.count) || 0; });
+    return Math.round(t * 100) / 100;
+  }
+
+  /* Stock propre (ou null) à partir d'un objet importé */
+  function cleanStock(s, fallbackStrength) {
+    if (!s || typeof s !== 'object' || !isFinite(Number(s.asOf))) return null;
+    var lots = Array.isArray(s.lots) ? cleanLots(s.lots, fallbackStrength) : null;
+    if (lots) return { asOf: Number(s.asOf), lots: lots, count: lotsTotal(lots) };
+    if (!isFinite(Number(s.count))) return null;
+    return { asOf: Number(s.asOf), count: Number(s.count) };
+  }
+
+  /* Lots tels qu'enregistrés (à la date asOf), copiés, avec leur dosage en mg */
+  function baseLots(drug) {
+    var s = drug && drug.stock;
+    if (!s) return null;
+    var lots;
+    if (Array.isArray(s.lots)) lots = s.lots.map(function (l) { return { id: l.id, strength: l.strength || drug.strength || '', count: Number(l.count) || 0, expiry: l.expiry || '' }; });
+    else if (s.count != null && isFinite(Number(s.count))) lots = [{ id: 'base', strength: drug.strength || '', count: Number(s.count), expiry: '' }];
+    else return null;
+    lots.forEach(function (l, i) { l.mg = strengthMg(l.strength); l.order = i; });
+    return lots;
+  }
+
+  /* Ordre d'utilisation : péremption la plus proche, puis plus petit dosage, puis ordre d'ajout */
+  function lotOrder(lots) {
+    return lots.map(function (l, i) { return i; }).sort(function (a, b) {
+      var ea = expiryDay(lots[a]), eb = expiryDay(lots[b]);
+      if (ea == null) ea = Infinity; if (eb == null) eb = Infinity;
+      if (ea !== eb) return ea - eb;
+      var ma = lots[a].mg == null ? Infinity : lots[a].mg, mb = lots[b].mg == null ? Infinity : lots[b].mg;
+      if (ma !== mb) return ma - mb;
+      return a - b;
+    });
+  }
+
+  function usableOn(lot, dayTs) {
+    var e = expiryDay(lot);
+    return lot.count > 0.0001 && (e == null || startOfDay(dayTs) <= e);
+  }
+
+  /* Compose exactement needMg avec les comprimés disponibles (entiers, ou demi-comprimés si halves).
+     Renvoie [{ i (index du lot), n }] ou null. On prend le plus possible du premier lot (dans l'ordre d'utilisation)
+     tant que le reste reste réalisable avec les suivants. */
+  function combine(lots, idx, needMg, halves) {
+    var f = halves ? 2 : 1;
+    var units = idx.map(function (i) { return Math.round(lots[i].mg * 1000 / f); });
+    var avail = idx.map(function (i) { return Math.floor(lots[i].count * f + 1e-9); });
+    var need = Math.round(needMg * 1000);
+    var memo = {};
+    function ok(j, rem) {
+      if (rem === 0) return true;
+      if (j >= idx.length) return false;
+      var key = j + '|' + rem;
+      if (key in memo) return memo[key];
+      var r = false;
+      for (var t = Math.min(avail[j], Math.floor(rem / units[j])); t >= 0 && !r; t--) r = ok(j + 1, rem - t * units[j]);
+      return (memo[key] = r);
+    }
+    if (!ok(0, need)) return null;
+    var out = [], rem = need;
+    for (var j = 0; j < idx.length && rem > 0; j++) {
+      for (var t = Math.min(avail[j], Math.floor(rem / units[j])); t >= 0; t--) {
+        if (ok(j + 1, rem - t * units[j])) { if (t) out.push({ i: idx[j], n: t / f }); rem -= t * units[j]; break; }
+      }
+    }
+    return out;
+  }
+
+  /* Ce qu'il faut prendre pour une prise : { take:[{i,n}], mg } ou null si le stock ne suffit pas.
+     n = nombre de comprimés prévus par la posologie (dose fixe) ; avec une dose en mg (prise progressive), on compose. */
+  function planIntake(drug, st, n, lots, dayTs) {
+    var idx = lotOrder(lots).filter(function (i) { return usableOn(lots[i], dayTs); });
+    if (!idx.length) return null;
+    var drugMg = strengthMg(drug.strength);
+    var needMg = st && st.dose ? strengthMg(st.dose) : (drugMg != null ? n * drugMg : null);
+    var allMg = idx.every(function (i) { return lots[i].mg != null; });
+    if (needMg != null && allMg) {
+      var res = combine(lots, idx, needMg, false);
+      if (!res && (n % 1 !== 0 || (st && st.dose))) res = combine(lots, idx, needMg, true);
+      if (res) return { take: res, mg: needMg };
+      /* un seul dosage en stock et dose impossible à composer (ex. 37,5 mg avec des 50 mg) : on compte comme avant */
+      var mgs = {};
+      idx.forEach(function (i) { mgs[lots[i].mg] = 1; });
+      var only = Object.keys(mgs);
+      if (only.length > 1 || drugMg == null || Math.abs(Number(only[0]) - drugMg) > 1e-6) return null;
+    }
+    /* dosages inconnus : on compte des comprimés */
+    var want = st && st.dose ? 1 : n, take = [], left = want;
+    for (var k = 0; k < idx.length && left > 0.0001; k++) {
+      var c = Math.min(lots[idx[k]].count, left);
+      if (c > 0) { take.push({ i: idx[k], n: c }); left -= c; }
+    }
+    return left > 0.0001 ? null : { take: take, mg: needMg };
+  }
+
+  function applyPlan(lots, plan) {
+    plan.take.forEach(function (t) { lots[t.i].count = Math.max(0, Math.round((lots[t.i].count - t.n) * 100) / 100); });
+  }
+
+  /* Retire n comprimés « au mieux » (quand aucune composition exacte n'est possible) */
+  function takeAny(lots, n, onlyIdx) {
+    var order = onlyIdx || lotOrder(lots);
+    for (var k = 0; k < order.length && n > 0.0001; k++) {
+      var l = lots[order[k]], c = Math.min(l.count, n);
+      l.count = Math.round((l.count - c) * 100) / 100; n -= c;
+    }
+  }
+
+  /* Prise « si besoin » notée : retire ses comprimés, du dosage indiqué dans la dose si on le reconnaît */
+  function consumeMed(drug, m, lots) {
+    var q = medQty(m), dm = /(\d+(?:[.,]\d+)?)\s*(mg|g|µg|mcg)\b/i.exec(String(m.dose || ''));
+    var mg = dm ? strengthMg(dm[1] + ' ' + dm[2]) : null;
+    if (mg != null) {
+      var same = lotOrder(lots).filter(function (i) { return lots[i].mg != null && Math.abs(lots[i].mg - mg) < 1e-6 && lots[i].count > 0; });
+      if (same.length) { takeAny(lots, q, same); return; }
+      var hasQty = Number(m.qty) > 0 || /comprim|gélule|gelule|cp\b|sachet/i.test(String(m.dose || ''));
+      if (!hasQty) {
+        var plan = planIntake({ strength: '' }, { dose: dm[1] + ' ' + dm[2] }, 1, lots, m.ts);
+        if (plan) { applyPlan(lots, plan); return; }
+      }
+    }
+    takeAny(lots, q);
+  }
+
+  /* Lots restants à la date ts (copie), ou null si le stock n'est pas renseigné */
+  function lotsAt(drug, ts, data) {
+    var lots = baseLots(drug);
+    if (!lots) return null;
+    var asOf = Number(drug.stock.asOf) || 0;
+    if (data) {
+      var evs = [];
+      (data.taken || []).forEach(function (rec) { if (rec.ts >= asOf && rec.ts <= ts) evs.push({ ts: rec.ts, rec: rec }); });
+      ((data && data.meds) || []).forEach(function (m) { if (m.ts >= asOf && m.ts <= ts && matchDrug({ drugs: [drug] }, m.name)) evs.push({ ts: m.ts, med: m }); });
+      evs.sort(function (a, b) { return a.ts - b.ts; });
+      evs.forEach(function (e) {
+        if (e.med) { consumeMed(drug, e.med, lots); return; }
+        var n = dosesOn(drug, e.rec.day)[e.rec.slot] || 0;
+        if (!(n > 0)) return;
+        var st = activeStep(drug, e.rec.day);
+        var plan = planIntake(drug, st, n, lots, e.rec.day);
+        if (plan) applyPlan(lots, plan); else takeAny(lots, st && st.dose ? 1 : n);
+      });
+    }
+    return lots;
   }
 
   function stockAt(drug, ts, data) {
-    var s = drug && drug.stock;
-    if (!s || s.count == null || !isFinite(Number(s.count))) return null;
-    var left = Number(s.count);
-    if (data) {
-      left -= loggedIntake(drug, data, s.asOf, ts);
-      (data.taken || []).forEach(function (rec) {
-        if (rec.ts >= s.asOf && rec.ts <= ts) left -= dosesOn(drug, rec.day)[rec.slot] || 0;
-      });
-    }
-    return Math.max(0, Math.round(left * 100) / 100);
+    var lots = lotsAt(drug, ts, data);
+    return lots ? Math.max(0, lotsTotal(lots)) : null;
   }
 
-  /* { remaining, daysLeft (null si pas de prise régulière), lastDay, ended, low } ou null si stock inconnu */
-  function stockInfo(drug, now, data) {
-    var rem = stockAt(drug, now, data);
-    if (rem == null) return null;
-    var left = rem, today = startOfDay(now), days = 0, lastIdx = -1, ended = false, regular = false, limit = 400, i;
-    for (i = 0; i < limit; i++) {
-      var day = addDays(today, i);
-      if (!activeStep(drug, day)) { ended = true; break; }
-      var need = dailyDose(drug, day);
-      /* aujourd'hui : les prises déjà confirmées sont déjà retirées du stock restant */
-      if (i === 0 && data && drug.stock) need = Math.max(0, need - takenAmount(drug, data, day, Number(drug.stock.asOf)));
-      if (need <= 0) continue;
+  /* Prévision : on « consomme » le stock jour après jour selon la posologie.
+     { lots (restants maintenant), days, lastIdx, ended, regular, plans: { 'jour|prise': plan } } */
+  function forecast(drug, now, data, horizon) {
+    var lots = lotsAt(drug, now, data);
+    if (!lots) return null;
+    var start = lots.map(function (l) { return Object.assign({}, l); });
+    var today = startOfDay(now), lastIdx = -1, ended = false, regular = false, plans = {};
+    for (var i = 0; i < horizon; i++) {
+      var day = addDays(today, i), st = activeStep(drug, day);
+      if (!st) { ended = true; break; }
+      var doses = dosesOn(drug, day);
+      var keys = SLOT_KEYS.filter(function (k) { return doses[k] > 0; });
+      if (!keys.length) continue;
       regular = true;
-      if (left < need) break;
-      left -= need;
+      /* aujourd'hui : les prises déjà confirmées sont déjà retirées du stock restant */
+      if (i === 0 && data) keys = keys.filter(function (k) { return !takenOn(data, k, day); });
+      if (!keys.length) continue;
+      var okDay = true;
+      for (var j = 0; j < keys.length; j++) {
+        var plan = planIntake(drug, st, doses[keys[j]], lots, day);
+        if (!plan) { okDay = false; break; }
+        applyPlan(lots, plan);
+        plans[day + '|' + keys[j]] = plan;
+      }
+      if (!okDay) break;
       lastIdx = i;
     }
-    days = lastIdx + 1;
-    if (!regular) return { remaining: rem, daysLeft: null, lastDay: null, ended: ended, low: rem <= 5 };
-    return {
-      remaining: rem,
+    return { lots: start, lastIdx: lastIdx, ended: ended, regular: regular, plans: plans, today: today };
+  }
+
+  /* { remaining, daysLeft (null si pas de prise régulière), lastDay, ended, low, lots, expired, expiringSoon } ou null si stock inconnu */
+  function stockInfo(drug, now, data) {
+    var fc = forecast(drug, now, data, 400);
+    if (!fc) return null;
+    var rem = Math.max(0, lotsTotal(fc.lots)), today = startOfDay(now);
+    var lots = fc.lots.filter(function (l) { return l.count > 0.0001; }).map(function (l) {
+      var e = expiryDay(l);
+      return { id: l.id, strength: l.strength, count: l.count, expiry: l.expiry || '', expired: e != null && e < today, soon: e != null && e >= today && e - today <= 30 * DAYMS };
+    });
+    var base = { remaining: rem, lots: lots, expired: lots.filter(function (l) { return l.expired; }), expiringSoon: lots.filter(function (l) { return l.soon; }) };
+    if (!fc.regular) return Object.assign(base, { daysLeft: null, lastDay: null, ended: fc.ended, low: rem <= 5 });
+    var days = fc.lastIdx + 1;
+    return Object.assign(base, {
       daysLeft: days,
       lastDay: days > 0 ? addDays(today, days - 1) : null,
-      ended: ended,
-      low: !ended && days <= 7
-    };
+      ended: fc.ended,
+      low: !fc.ended && days <= 7
+    });
+  }
+
+  /* "½" , "1½", "2" */
+  function fmtCount(n) {
+    var w = Math.floor(n + 1e-9), r = n - w;
+    if (Math.abs(r - 0.5) < 1e-6) return (w ? String(w) : '') + '½';
+    if (Math.abs(r - 0.25) < 1e-6) return (w ? String(w) : '') + '¼';
+    if (Math.abs(r - 0.75) < 1e-6) return (w ? String(w) : '') + '¾';
+    return fmtNum(n);
+  }
+
+  /* Texte d'une prise composée : "2×50 mg", "1×100 mg + 1×50 mg" ; '' si c'est simplement n comprimés du dosage du traitement */
+  function planText(drug, st, n, plan, lots) {
+    if (!plan || !plan.take.length) return '';
+    var groups = [], byMg = {};
+    plan.take.forEach(function (t) {
+      var l = lots[t.i], k = l.mg != null ? String(l.mg) : 'x' + t.i;
+      if (!byMg[k]) { byMg[k] = { strength: l.strength, mg: l.mg, n: 0 }; groups.push(byMg[k]); }
+      byMg[k].n += t.n;
+    });
+    var drugMg = strengthMg(drug.strength);
+    if (groups.length === 1 && !(st && st.dose)) {
+      var g = groups[0];
+      if (g.mg == null || drugMg == null || Math.abs(g.mg - drugMg) < 1e-6) return '';
+    }
+    if (groups.length === 1 && groups[0].n === 1 && groups[0].strength) return groups[0].strength;
+    groups.sort(function (a, b) { return (b.mg || 0) - (a.mg || 0); });
+    return groups.map(function (g) { return fmtCount(g.n) + '×' + (g.strength || 'comprimé'); }).join(' + ');
+  }
+
+  /* Libellé de dose d'une ligne de slotDrugs */
+  function doseShown(x) {
+    if (x.take) return x.take;
+    if (x.label) return x.label;
+    return fmtNum(x.dose);
   }
 
   function dosesText(doses, slots) {
@@ -1757,9 +2101,19 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
   /* ---------- Ordonnances et rappels de pharmacie ---------- */
 
   var RX = {
-    monthly: { days: 21, label: 'Ordonnance mensuelle' },
-    quarterly: { days: 80, label: 'Ordonnance trimestrielle' }
+    weekly: { days: 7, label: 'Délivrance hebdomadaire', short: 'Hebdomadaire', renew: 'Prochaine délivrance' },
+    monthly: { days: 21, label: 'Ordonnance mensuelle', short: 'Mensuelle', renew: 'Renouvellement mensuel' },
+    quarterly: { days: 80, label: 'Ordonnance trimestrielle', short: 'Trimestrielle', renew: 'Renouvellement trimestriel' }
   };
+  var RX_KEYS = ['weekly', 'monthly', 'quarterly'];
+
+  /* Type de délivrance deviné à partir d'un texte (« hebdo », « trimestrielle »…) */
+  function guessRx(text) {
+    var t = normName(text);
+    if (/hebdo|semaine|7 jours/.test(t)) return 'weekly';
+    if (/trimestr|3 mois|90/.test(t)) return 'quarterly';
+    return 'monthly';
+  }
 
   function reminderDay(visit) {
     return addDays(startOfDay(visit.ts), (RX[visit.rx] || RX.monthly).days);
@@ -1794,31 +2148,133 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
   function upcomingNotifications(data, now, horizonDays) {
     horizonDays = horizonDays || 2;
     var out = [], today = startOfDay(now);
+    var memo = {};
     SLOT_KEYS.forEach(function (k) {
       var cfg = (data.slots || {})[k];
       if (!cfg || !cfg.enabled || !cfg.notify) return;
+      var repeats = slotRepeats(cfg);
       for (var i = 0; i <= horizonDays; i++) {
         var day = addDays(today, i), ts = atTime(day, cfg.time);
-        if (ts <= now) continue;
-        var list = slotDrugs(data, k, day);
+        /* prise déjà faite : plus aucun rappel ce jour-là */
+        if (takenOn(data, k, day)) continue;
+        /* l'heure est passée mais un rappel répété est encore à venir : on le garde */
+        var rest = repeats.filter(function (m) { return ts + m * 60000 > now; });
+        if (ts <= now && !rest.length) continue;
+        var list = slotDrugs(data, k, day, now, memo);
         var body = !list.length ? 'Aucun médicament dans cette prise.'
           : cfg.hideNames ? 'C’est l’heure de ta ' + SLOT_NAME[k].toLowerCase() + '.'
-          : list.map(function (x) { return x.drug.name + ' ' + (x.label || fmtNum(x.dose)); }).join(' · ');
-        out.push({ kind: 'slot', slot: k, ts: ts, title: SLOT_NAME[k], body: body, mode: cfg.mode, sound: cfg.sound, repeat: cfg.repeat || 0,
-          extra: { kind: 'slot', slot: k, day: day, key: k + ':' + day, title: SLOT_NAME[k], body: body, mode: cfg.mode, sound: cfg.sound } });
+          : list.map(function (x) { return x.drug.name + ' ' + doseShown(x); }).join(' · ');
+        out.push({ kind: 'slot', slot: k, ts: ts, past: ts <= now, title: SLOT_NAME[k], body: body, mode: cfg.mode, sound: cfg.sound,
+          repeat: repeats[0] || 0, repeats: repeats, sticky: cfg.sticky !== false,
+          extra: { kind: 'slot', slot: k, day: day, key: k + ':' + day, title: SLOT_NAME[k], body: body, mode: cfg.mode, sound: cfg.sound, sticky: cfg.sticky !== false } });
       }
     });
     var ps = data.pharmacySettings || defaultPharmacySettings();
     if (ps.notify) {
       pharmacyReminders(data, now).forEach(function (r) {
         if (r.ts > now) out.push({
-          kind: 'pharmacy', ts: r.ts, title: 'Renouvellement d’ordonnance',
-          body: 'Tu peux renouveler ton ' + r.label.toLowerCase() + ' à partir d’aujourd’hui.',
-          mode: ps.mode, sound: ps.sound, repeat: 0
+          kind: 'pharmacy', ts: r.ts, title: r.rx === 'weekly' ? 'Délivrance hebdomadaire' : 'Renouvellement d’ordonnance',
+          body: r.rx === 'weekly' ? 'C’est le jour de ta prochaine délivrance hebdomadaire.' : 'Tu peux renouveler ton ' + r.label.toLowerCase() + ' à partir d’aujourd’hui.',
+          mode: ps.mode, sound: ps.sound, repeat: 0, repeats: []
         });
       });
     }
+    /* Médicaments périmés : une seule notification par jour qui regroupe tout ce qui est à jeter,
+       avec « Fait » (jetés : retirés du stock) et « Rappel demain ». */
+    if (ps.expiry !== false) {
+      var byDay = {};
+      expiredReminders(data, now, horizonDays).forEach(function (r) {
+        if (r.ts <= now || (data.expiryMute && r.day <= data.expiryMute)) return;
+        (byDay[r.day] = byDay[r.day] || []).push(r);
+      });
+      Object.keys(byDay).forEach(function (day) {
+        var n = expiryNotice(byDay[day], Number(day), ps);
+        n.ts = byDay[day][0].ts;
+        out.push(n);
+      });
+    }
     return out.sort(function (a, b) { return a.ts - b.ts; });
+  }
+
+  /* Comprimés périmés à jeter : on regarde le stock RÉEL du moment (pas de prévision).
+     Chaque jour, tant qu'un lot est périmé et qu'il en reste dans le stock, un rappel est prévu.
+     L'appli refait ce calcul à chaque ouverture et à chaque « Fait » : dès que le lot est épuisé ou « jeté », les rappels disparaissent.
+     [{ drug, lot, day, ts, expired (déjà périmé aujourd'hui), count, text }] */
+  function expiredReminders(data, now, horizonDays) {
+    var out = [], set = data.pharmacySettings || defaultPharmacySettings();
+    var today = startOfDay(now), horizon = horizonDays == null ? 7 : horizonDays;
+    (data.drugs || []).forEach(function (d) {
+      var lots = lotsAt(d, now, data);
+      (lots || []).forEach(function (l) {
+        var e = expiryDay(l);
+        if (e == null || !(l.count > 0.0001)) return;
+        var first = addDays(e, 1);
+        var text = d.name + ' : ' + fmtNum(l.count) + (l.count > 1 ? ' comprimés' : ' comprimé') + (l.strength ? ' de ' + l.strength : '') + (l.count > 1 ? ' périmés' : ' périmé') + ' (' + fmtExpiry(l) + ')';
+        var base = { drug: d, lot: l, count: l.count, expired: first <= today, text: text };
+        for (var day = Math.max(first, today); day <= addDays(today, horizon); day = addDays(day, 1)) {
+          out.push(Object.assign({ day: day, ts: atTime(day, set.time) }, base));
+        }
+      });
+    });
+    return out.sort(function (a, b) { return a.day - b.day; });
+  }
+
+  /* Notification (ou bannière) « à jeter » pour une liste de rappels d'un même jour */
+  function expiryNotice(list, day, ps) {
+    ps = ps || defaultPharmacySettings();
+    var body = list.map(function (r) { return r.text; }).join(' · ');
+    var sticky = ps.expirySticky !== false;
+    var title = list.length > 1 ? 'Médicaments périmés : à jeter' : 'Médicament périmé : à jeter';
+    var lots = list.map(function (r) { return { drugId: r.drug.id, lotId: r.lot.id }; });
+    return {
+      kind: 'expiry', title: title, body: body, mode: ps.mode, sound: ps.sound, repeat: 0, repeats: [], sticky: sticky,
+      extra: { kind: 'expiry', day: day, key: 'expiry:' + day, lots: lots, title: title, body: body, mode: ps.mode, sound: ps.sound, sticky: sticky }
+    };
+  }
+
+  /* Bannière de l'accueil : comprimés périmés encore en stock aujourd'hui (sauf « Rappel demain » choisi aujourd'hui) */
+  function expiryBanner(data, now) {
+    var today = startOfDay(now);
+    if (data.expiryMute && today <= data.expiryMute) return null;
+    var seen = {}, list = expiredReminders(data, now, 0).filter(function (r) {
+      var k = r.drug.id + '|' + r.lot.id;
+      if (!r.expired || seen[k]) return false;
+      seen[k] = 1; return true;
+    });
+    return list.length ? expiryNotice(list, today, data.pharmacySettings) : null;
+  }
+
+  /* « Fait » sur la notification des périmés : retire les lots encore en stock */
+  function discardLots(data, lots, now) {
+    var n = 0;
+    (lots || []).forEach(function (x) {
+      var d = (data.drugs || []).filter(function (y) { return y.id === x.drugId; })[0];
+      if (d && discardLot(d, x.lotId, now, data)) n++;
+    });
+    return n;
+  }
+
+  /* Prises en retard aujourd'hui : heure passée, médicaments prévus, pas encore « Fait » */
+  function lateSlots(data, now) {
+    var today = startOfDay(now), out = [];
+    SLOT_KEYS.forEach(function (k) {
+      var cfg = (data.slots || {})[k];
+      if (!cfg || !cfg.enabled || atTime(today, cfg.time) > now || takenOn(data, k, today)) return;
+      var list = slotDrugs(data, k, today, now);
+      if (list.length) out.push({ slot: k, ts: atTime(today, cfg.time), list: list, cfg: cfg });
+    });
+    return out;
+  }
+
+  /* « Je les ai jetés » : retire un lot du stock */
+  function discardLot(drug, lotId, now, data) {
+    var lots = lotsAt(drug, now, data);
+    if (!lots) return false;
+    if (!lots.some(function (l) { return l.id === lotId && l.count > 0; })) return false;
+    var keep = lots.filter(function (l) { return l.id !== lotId && l.count > 0; });
+    var clean = cleanLots(keep, drug.strength);
+    drug.stock = { asOf: now, lots: clean, count: lotsTotal(clean) };
+    return true;
   }
 
   /* ---------- Infos sur les médicaments (action, effets indésirables) ---------- */
@@ -2077,6 +2533,85 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     return null;
   }
 
+
+  /* ---------- Changement de traitement noté (calendrier ou chat) -> onglet Traitements ----------
+     Début : ajoute le traitement (ou le ressort des anciens médicaments) ; Arrêt : le range dans les anciens ;
+     Dose modifiée : la nouvelle dose (dernière valeur en mg du texte, ex. « de 50 mg à 100 mg ») devient la dose de chaque prise.
+     Renvoie { action: 'added'|'restored'|'stopped'|'dose'|'none', drug, text } */
+  function lastStrength(text) {
+    var re = /(\d+(?:[.,]\d+)?)\s*(mg|g|µg|μg|mcg)\b/gi, m, last = null;
+    while ((m = re.exec(String(text || '')))) last = m;
+    return last ? cleanStrength(last[1] + ' ' + last[2]) : '';
+  }
+
+  function applyTreatmentChange(data, ch, now) {
+    now = now || Date.now();
+    var name = String(ch && ch.name || '').trim();
+    if (!name) return { action: 'none', text: '' };
+    var drug = matchDrug(data, name);
+    var old = null;
+    (data.oldDrugs || []).forEach(function (o) { if (!old && normName(o.name) === normName(name)) old = o; });
+    var how = ch.how || '';
+    var dose = lastStrength(ch.detail);
+    var day = startOfDay(ch.ts || now);
+
+    if (how === 'Arrêt') {
+      if (!drug) return { action: 'none', text: '' };
+      archiveDrug(data, drug.id, ch.ts || now);
+      return { action: 'stopped', drug: drug, text: drug.name + ' rangé dans les anciens médicaments (Réglages).' };
+    }
+    if (how === 'Début' && !drug) {
+      if (old) {
+        drug = restoreDrug(data, old.id, now);
+        if (dose) setDose(drug, dose, day);
+        return { action: 'restored', drug: drug, text: drug.name + ' remis dans tes traitements' + (dose ? ' à ' + dose : '') + '.' };
+      }
+      drug = newDrug({ name: name, strength: dose });
+      data.drugs.push(drug);
+      return { action: 'added', drug: drug, text: name + (dose ? ' ' + dose : '') + ' ajouté dans Traitements : choisis ses prises dans sa fiche.' };
+    }
+    if ((how === 'Dose modifiée' || how === 'Début') && drug && dose) {
+      if (cleanStrength(drug.strength) === dose && !(drug.steps || []).some(function (st) { return st.dose; })) return { action: 'none', drug: drug, text: '' };
+      setDose(drug, dose, day);
+      return { action: 'dose', drug: drug, text: drug.name + ' passé à ' + dose + ' par prise dans Traitements.' };
+    }
+    return { action: 'none', drug: drug, text: '' };
+  }
+
+  /* Nouvelle dose par prise à partir du jour day :
+     dose fixe -> le dosage du traitement devient cette dose (le stock compose avec ce que tu as, ex. 2×50 mg) ;
+     prise progressive -> l'étape en cours s'arrête la veille et une dernière étape à cette dose commence. */
+  function setDose(drug, dose, day) {
+    var steps = drug.steps || [];
+    var progressive = steps.length > 1 || steps.some(function (st) { return st.dose; });
+    var slots = drug.slots || [];
+    if (!progressive) {
+      var st0 = steps[0] || { until: '', doses: {} };
+      var allOne = slots.every(function (k) { return !st0.doses || st0.doses[k] == null || Number(st0.doses[k]) === 1; });
+      var oldMg = strengthMg(drug.strength), newMg = strengthMg(dose);
+      if (!allOne && oldMg && newMg) {
+        /* ex. 2 comprimés de 25 mg par prise -> 2 comprimés de 50 mg pour 100 mg : on garde le nombre, on ajuste le dosage */
+        var n = slots.length ? Number(st0.doses[slots[0]]) || 1 : 1;
+        drug.strength = cleanStrength(String(newMg / n).replace('.', ',') + ' mg');
+      } else drug.strength = dose;
+      drug.steps = [{ until: '', doses: st0.doses || {}, dose: '' }];
+      return;
+    }
+    var keep = [];
+    for (var i = 0; i < steps.length; i++) {
+      var u = steps[i].until ? parseYmd(steps[i].until) : null;
+      if (u != null && u < day) { keep.push(steps[i]); continue; }
+      var prevEnd = addDays(day, -1);
+      var startOfStep = i === 0 ? -Infinity : addDays(parseYmd(steps[i - 1].until), 1);
+      if (startOfStep <= prevEnd) keep.push(Object.assign({}, steps[i], { until: ymd(prevEnd) }));
+      break;
+    }
+    var doses = {};
+    slots.forEach(function (k) { doses[k] = 1; });
+    keep.push({ until: '', doses: doses, dose: dose });
+    drug.steps = keep;
+  }
+
   /* ---------- Sauvegarde / import ---------- */
 
   function emptyData() {
@@ -2127,7 +2662,7 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
       y.slots = (Array.isArray(x.slots) ? x.slots : []).filter(function (k) { return SLOT_KEYS.indexOf(k) >= 0; });
       y.sideEffects = cleanList(x.sideEffects, 30);
       y.every = cleanEvery(x.every);
-      if (!(y.stock && isFinite(Number(y.stock.count)) && isFinite(Number(y.stock.asOf)))) y.stock = null;
+      y.stock = cleanStock(x.stock, y.strength);
       return y;
     }
     if (Array.isArray(obj.drugs)) {
@@ -2138,6 +2673,7 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
         var y = cleanDrug(x);
         y.stoppedAt = isFinite(Number(x.stoppedAt)) ? Number(x.stoppedAt) : Date.now();
         y.stockLeft = x.stockLeft != null && isFinite(Number(x.stockLeft)) ? Number(x.stockLeft) : null;
+        y.lotsLeft = Array.isArray(x.lotsLeft) ? cleanLots(x.lotsLeft, y.strength) : null;
         y.diseaseNames = cleanList(x.diseaseNames, 20);
         return y;
       });
@@ -2155,6 +2691,7 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
       d.pharmacySettings = Object.assign(d.pharmacySettings, obj.pharmacySettings);
     }
     if (obj.causes && typeof obj.causes === 'object') d.causes = obj.causes;
+    if (isFinite(Number(obj.expiryMute)) && obj.expiryMute) d.expiryMute = Number(obj.expiryMute);
     return d;
   }
 
@@ -2167,6 +2704,8 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     var rec = JSON.parse(JSON.stringify(d));
     rec.stoppedAt = now;
     rec.stockLeft = stockAt(d, now, data);
+    var ll = lotsAt(d, now, data);
+    rec.lotsLeft = ll ? cleanLots(ll.filter(function (l) { return l.count > 0; }), d.strength) : null;
     rec.diseaseNames = (data.diseases || []).filter(function (x) { return (d.diseaseIds || []).indexOf(x.id) >= 0; }).map(function (x) { return x.name; });
     list.splice(i, 1);
     data.oldDrugs = data.oldDrugs || [];
@@ -2182,13 +2721,19 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     var ids = (data.diseases || []).map(function (x) { return x.id; });
     var d = newDrug(rec);
     d.diseaseIds = (rec.diseaseIds || []).filter(function (k) { return ids.indexOf(k) >= 0; });
-    d.stock = rec.stockLeft != null ? { count: rec.stockLeft, asOf: now } : null;
+    if (rec.lotsLeft && rec.lotsLeft.length) d.stock = { asOf: now, lots: cleanLots(rec.lotsLeft, d.strength), count: lotsTotal(rec.lotsLeft) };
+    else d.stock = rec.stockLeft != null ? { count: rec.stockLeft, asOf: now } : null;
     data.drugs.push(d);
     return d;
   }
 
   return {
     archiveDrug: archiveDrug,
+    expiryBanner: expiryBanner,
+    discardLots: discardLots,
+    lateSlots: lateSlots,
+    applyTreatmentChange: applyTreatmentChange,
+    lastStrength: lastStrength,
     restoreDrug: restoreDrug,
     cleanIcon: cleanIcon,
     HOUR: HOUR,
@@ -2239,6 +2784,25 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     medQty: medQty,
     matchDrug: matchDrug,
     stockAt: stockAt,
+    expiredReminders: expiredReminders,
+    discardLot: discardLot,
+    lotsAt: lotsAt,
+    forecast: forecast,
+    planIntake: planIntake,
+    planText: planText,
+    doseShown: doseShown,
+    strengthMg: strengthMg,
+    cleanStrength: cleanStrength,
+    cleanLots: cleanLots,
+    cleanStock: cleanStock,
+    lotsTotal: lotsTotal,
+    expiryDay: expiryDay,
+    fmtExpiry: fmtExpiry,
+    fmtCount: fmtCount,
+    slotRepeats: slotRepeats,
+    delayText: delayText,
+    RX_KEYS: RX_KEYS,
+    guessRx: guessRx,
     stockInfo: stockInfo,
     dosesText: dosesText,
     posologyText: posologyText,
@@ -2672,13 +3236,14 @@ window.SUIVI_IMG = {
   D.drugs = [
     drug({ id: 'd-levo', name: 'Levothyrox', strength: '75 µg', action: 'Hormone thyroïdienne', diseaseIds: ['m-thy'], slots: ['morning'],
       steps: [{ until: '', doses: { morning: 1 } }], stock: { count: 90, asOf: at(40, 11) }, sideEffects: KB_DRUGS.levothyrox.sideEffects }),
-    drug({ id: 'd-sert', name: 'Sertraline', strength: '50 mg', action: 'Antidépresseur (ISRS)', diseaseIds: ['m-anx'], slots: ['morning'],
-      steps: [{ until: L.ymd(at(6, 12)), doses: { morning: 0.5 } }, { until: L.ymd(at(-9, 12)), doses: { morning: 1 } }, { until: '', doses: { morning: 1.5 } }],
-      stock: { count: 28, asOf: at(8, 11) }, sideEffects: KB_DRUGS.sertraline.sideEffects, note: 'Augmentation progressive prescrite par le médecin.' }),
+    drug({ id: 'd-sert', name: 'Sertraline', strength: '100 mg', action: 'Antidépresseur (ISRS)', diseaseIds: ['m-anx'], slots: ['noon'],
+      steps: [{ until: '', doses: { noon: 1 } }],
+      stock: { asOf: at(0, 9), lots: [{ id: 'l1', strength: '100 mg', count: 28, expiry: '2028-03' }, { id: 'l2', strength: '50 mg', count: 9, expiry: L.ymd(at(-20, 12)).slice(0, 7) }] },
+      sideEffects: KB_DRUGS.sertraline.sideEffects, note: 'Dose passée de 50 à 100 mg : je finis d’abord les 50 mg.' }),
     drug({ id: 'd-eso', name: 'Ésoméprazole', strength: '20 mg', action: 'Anti-acide (inhibiteur de la pompe à protons)', diseaseIds: ['m-gerd'], slots: ['morning'],
       steps: [{ until: '', doses: { morning: 1 } }], stock: { count: 28, asOf: at(8, 11) }, sideEffects: KB_DRUGS.esomeprazole.sideEffects }),
     drug({ id: 'd-alp', name: 'Alprazolam', strength: '0,25 mg', action: 'Anxiolytique', diseaseIds: ['m-anx'], slots: ['evening'],
-      steps: [{ until: '', doses: { evening: 1 } }], stock: { count: 30, asOf: at(8, 11) }, sideEffects: KB_DRUGS.alprazolam.sideEffects }),
+      steps: [{ until: '', doses: { evening: 1 } }], stock: { asOf: at(8, 11), lots: [{ id: 'a1', strength: '0,25 mg', count: 30, expiry: '' }, { id: 'a2', strength: '0,25 mg', count: 6, expiry: '2026-11' }] }, sideEffects: KB_DRUGS.alprazolam.sideEffects }),
     drug({ id: 'd-mel', name: 'Mélatonine', strength: '1 mg', action: 'Aide au sommeil', diseaseIds: [], slots: ['evening'],
       steps: [{ until: '', doses: { evening: 1 } }], stock: { count: 10, asOf: at(8, 11) }, sideEffects: KB_DRUGS.melatonine.sideEffects }),
     drug({ id: 'd-dol', name: 'Doliprane', strength: '1 g', action: 'Antidouleur', diseaseIds: ['m-mig'], slots: [], steps: [{ until: '', doses: {} }], stock: { count: 16, asOf: at(20, 11) }, sideEffects: KB_DRUGS.doliprane.sideEffects })
@@ -2688,6 +3253,7 @@ window.SUIVI_IMG = {
     doliprane: { action: KB_DRUGS.doliprane.action, sideEffects: KB_DRUGS.doliprane.sideEffects }
   };
   D.slots.morning.notify = true; D.slots.morning.time = '08:00'; D.slots.morning.sound = 'carillon';
+  D.slots.noon.enabled = true; D.slots.noon.notify = true; D.slots.noon.time = '12:30'; D.slots.noon.repeats = [10, 30];
   D.slots.evening.notify = true; D.slots.evening.time = '20:30'; D.slots.evening.mode = 'silent';
 
   /* Maux de tête (15) : 8 fois ibuprofène, 7 fois Doliprane */
@@ -2723,7 +3289,7 @@ window.SUIVI_IMG = {
   D.changes.push({ id: nid('c'), name: 'Sertraline', ts: at(14, 17, 0), how: 'Début', detail: '25 mg par jour (0,5 comprimé)' });
   D.changes.push({ id: nid('c'), name: 'Sertraline', ts: at(5, 9, 0), how: 'Dose modifiée', detail: 'de 25 mg à 50 mg par jour' });
   D.pharmacy.push({ id: nid('p'), name: 'Passage à la pharmacie', ts: at(40, 11, 0), rx: 'quarterly', items: [{ drugId: 'd-levo', name: 'Levothyrox', qty: 90 }], note: '' });
-  D.pharmacy.push({ id: nid('p'), name: 'Passage à la pharmacie', ts: at(8, 11, 0), rx: 'monthly', items: [{ drugId: 'd-sert', name: 'Sertraline', qty: 28 }, { drugId: 'd-eso', name: 'Ésoméprazole', qty: 28 }, { drugId: 'd-alp', name: 'Alprazolam', qty: 30 }], note: '' });
+  D.pharmacy.push({ id: nid('p'), name: 'Passage à la pharmacie', ts: at(8, 11, 0), rx: 'weekly', items: [{ drugId: 'd-sert', name: 'Sertraline', qty: 28, strength: '100 mg', expiry: '2028-03' }, { drugId: 'd-eso', name: 'Ésoméprazole', qty: 28 }, { drugId: 'd-alp', name: 'Alprazolam', qty: 30 }], note: '' });
 
   /* Prises confirmées (« Fait ») les jours passés : c'est ce qui fait baisser le stock des traitements réguliers */
   D.taken = D.taken || [];
@@ -2741,16 +3307,16 @@ window.SUIVI_IMG = {
   window.SuiviNotif = {
     show: function (n, play) {
       var el = document.getElementById('demo-notif');
-      el.querySelector('.t').textContent = n.title;
-      el.querySelector('.b').textContent = n.body;
+      el.querySelector('.t').textContent = n.kind === 'expiry' ? '🗑️ ' + String(n.title).toUpperCase() : n.title;
+      el.querySelector('.b').textContent = n.kind === 'expiry' ? n.body.split(' · ').map(function (p) { return '• ' + p; }).join('\n') + '\n\nÀ rapporter à la pharmacie. Appuie sur « Fait » une fois jetés, ou sur « Rappel demain ».' : n.body;
       el.querySelector('.m').textContent = n.mode === 'sound' ? '🔔 avec son' : '🔕 silencieux';
       el.classList.add('show');
       clearTimeout(window.__nt);
       window.__nt = setTimeout(function () { el.classList.remove('show'); }, 5000);
       var act = el.querySelector('.acts');
       act.textContent = '';
-      if (n.kind === 'slot' && n.extra) {
-        [['fait', 'Fait'], ['reporter', 'Reporter']].forEach(function (a) {
+      if ((n.kind === 'slot' || n.kind === 'expiry') && n.extra) {
+        (n.kind === 'expiry' ? [['fait', 'Fait'], ['demain', 'Rappel demain']] : [['fait', 'Fait'], ['reporter', 'Reporter']]).forEach(function (a) {
           var b = document.createElement('button'); b.type = 'button'; b.textContent = a[1]; b.setAttribute('data-act', a[0]);
           b.addEventListener('click', function () { el.classList.remove('show'); clearTimeout(window.__nt); window.__suiviNotifAction(a[0], n.extra); });
           act.appendChild(b);
@@ -2859,7 +3425,7 @@ window.SUIVI_IMG = {
   }
 
   function saveChat() {
-    try { localStorage.setItem(CHATSTORE, JSON.stringify(ui.chat.slice(-60))); } catch (e) { /* sans importance */ }
+    try { localStorage.setItem(CHATSTORE, JSON.stringify(ui.chat.slice(-300))); } catch (e) { /* sans importance */ }
   }
 
   function arrFor(kind) { return data[L.ARRAY_OF[kind]]; }
@@ -2919,7 +3485,8 @@ window.SUIVI_IMG = {
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21h4"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     chart: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
-    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>'
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'
   };
 
   function icon(name, cls) {
@@ -3045,8 +3612,8 @@ window.SUIVI_IMG = {
       if (it.how) parts.push(it.how);
       if (it.detail && it.detail !== it.how) parts.push(it.detail);
     } else if (kind === 'pharmacy') {
-      parts.push((L.RX[it.rx] || L.RX.monthly).label.replace('Ordonnance ', 'Ordonnance '));
-      if (it.items && it.items.length) parts.push(it.items.map(function (x) { return x.name + (x.qty ? ' ×' + L.fmtNum(x.qty) : ''); }).join(', '));
+      parts.push((L.RX[it.rx] || L.RX.monthly).label);
+      if (it.items && it.items.length) parts.push(it.items.map(function (x) { return x.name + (x.strength ? ' ' + x.strength : '') + (x.qty ? ' ×' + L.fmtNum(x.qty) : ''); }).join(', '));
     } else if (it.text) {
       parts.push(it.text.length > 60 ? it.text.slice(0, 57) + '…' : it.text);
     }
@@ -3134,8 +3701,9 @@ window.SUIVI_IMG = {
         return h('option', { value: o, text: o, selected: (v.how || 'Dose modifiée') === o });
       }));
       els.push(h('label', { class: 'field' }, h('span', { class: 'lbl', text: 'Type de changement' }), how));
-      detail = h('input', { type: 'text', id: 'f-detail', value: v.detail || '', placeholder: 'Ex. de 10 mg à 20 mg par jour', 'aria-label': 'Posologie et précisions' });
-      els.push(h('label', { class: 'field' }, h('span', { class: 'lbl', text: 'Posologie et précisions' }), detail));
+      detail = h('input', { type: 'text', id: 'f-detail', value: v.detail || '', placeholder: 'Ex. de 50 mg à 100 mg', 'aria-label': 'Posologie et précisions' });
+      els.push(h('label', { class: 'field' }, h('span', { class: 'lbl', text: 'Posologie et précisions' }), detail,
+        h('div', { class: 'small muted', style: 'margin-top:4px', text: 'Mis à jour automatiquement dans l’onglet Traitements : « Début » ajoute le médicament, « Arrêt » le range dans les anciens médicaments, « Dose modifiée » prend la dernière dose écrite comme nouvelle dose par prise.' })));
     } else {
       text = h('textarea', { id: 'f-text', placeholder: 'Ex. Réveillé trois fois cette nuit, journée chargée…', 'aria-label': 'Texte de la note', style: 'min-height:96px' });
       text.value = v.text || '';
@@ -3267,7 +3835,8 @@ window.SUIVI_IMG = {
             else {
               if (editing) Object.assign(item, vals);
               else { vals.id = L.uid(); arrFor(kind).push(vals); if (kind === 'pharmacy') applyPharmacyStock(vals); ui.selDay = startOfDay(vals.ts); ui.month = { y: new Date(vals.ts).getFullYear(), m: new Date(vals.ts).getMonth() }; }
-              if (save()) toast((editing ? 'Modifié.' : 'Enregistré.') + (kind === 'medication' ? stockNote([vals.name]) : ''));
+              var chg = kind === 'treatment' ? applyChange(editing ? item : vals) : '';
+              if (save()) toast((editing ? 'Modifié.' : 'Enregistré.') + (kind === 'medication' ? stockNote([vals.name]) : '') + (chg ? ' ' + chg : ''));
             }
             closeSheet();
             render();
@@ -3299,9 +3868,9 @@ window.SUIVI_IMG = {
       row('Type de changement', item.how);
       row('Posologie et précisions', item.detail);
     } else if (kind === 'pharmacy') {
-      row('Ordonnance', (L.RX[item.rx] || L.RX.monthly).label.replace('Ordonnance ', '') + ' (rappel après ' + (L.RX[item.rx] || L.RX.monthly).days + ' jours)');
-      row('Renouvellement possible le', fmtDayLong(L.reminderDay(item)));
-      row('Médicaments récupérés', (item.items || []).map(function (x) { return x.name + (x.qty ? ' : ' + L.fmtNum(x.qty) + ' cp' : ''); }).join('\n'));
+      row('Délivrance', (L.RX[item.rx] || L.RX.monthly).short + ' (rappel après ' + (L.RX[item.rx] || L.RX.monthly).days + ' jours)');
+      row(item.rx === 'weekly' ? 'Prochaine délivrance le' : 'Renouvellement possible le', fmtDayLong(L.reminderDay(item)));
+      row('Médicaments récupérés', (item.items || []).map(function (x) { return x.name + (x.strength ? ' ' + x.strength : '') + (x.qty ? ' : ' + L.fmtNum(x.qty) + ' cp' : '') + (x.expiry ? ' (péremption ' + L.fmtExpiry(x) + ')' : ''); }).join('\n'));
       row('Précisions', item.note);
     } else {
       row('Texte', item.text);
@@ -3453,7 +4022,7 @@ window.SUIVI_IMG = {
     if (ev.type === 'symptom') { v.intensity = ev.intensity != null ? ev.intensity : null; v.duration = ev.duration || ''; v.note = ev.detail || ''; v.endTs = ev.endTs || null; v.mode = ev.mode || null; }
     else if (ev.type === 'medication') { v.dose = ev.dose || ''; v.qty = ev.qty != null ? ev.qty : null; v.note = ev.detail || ''; }
     else if (ev.type === 'treatment') { v.how = ev.how || guessHow(ev.detail || ''); v.detail = ev.detail || ''; }
-    else if (ev.type === 'pharmacy') { v.rx = ev.rx || (/trimestr|3 mois|90/.test(L.normName(ev.detail || '')) ? 'quarterly' : 'monthly'); v.items = ev.items || []; v.note = ''; }
+    else if (ev.type === 'pharmacy') { v.rx = ev.rx || L.guessRx(ev.detail || ''); v.items = ev.items || []; v.note = ''; }
     else { v.text = ev.detail || ''; }
     return v;
   }
@@ -3473,16 +4042,18 @@ window.SUIVI_IMG = {
       var err = validate(eventToVals(pend[i]));
       if (err) { toast(pend[i].name + ' : ' + err); return; }
     }
+    var chgs = [];
     pend.forEach(function (ev) {
       var vals = eventToVals(ev);
       vals.id = L.uid();
       arrFor(ev.type).push(vals);
+      if (ev.type === 'treatment') { var c = applyChange(vals); if (c) chgs.push(c); }
       ev.state = 'saved';
     });
     var lastTs = pend.length ? pend[pend.length - 1].ts : Date.now();
     ui.selDay = startOfDay(lastTs);
     ui.month = { y: new Date(lastTs).getFullYear(), m: new Date(lastTs).getMonth() };
-    if (save()) toast(pend.length + (pend.length > 1 ? ' entrées enregistrées.' : ' entrée enregistrée.') + stockNote(pend.filter(function (e) { return e.type === 'medication'; }).map(function (e) { return e.name; })));
+    if (save()) toast(pend.length + (pend.length > 1 ? ' entrées enregistrées.' : ' entrée enregistrée.') + stockNote(pend.filter(function (e) { return e.type === 'medication'; }).map(function (e) { return e.name; })) + (chgs.length ? ' ' + chgs.join(' ') : ''));
     saveChat();
     render();
   }
@@ -3530,7 +4101,7 @@ window.SUIVI_IMG = {
 
   function msgView(m) {
     var bubble = h('div', { class: 'bubble', text: m.text });
-    var wrap = h('div', { class: 'msg ' + m.role }, m.role === 'ai' ? h('div', { class: 'ai-row' }, icon('spark', 'avatar'), bubble) : bubble);
+    var wrap = h('div', { class: 'msg ' + m.role, 'data-mid': m.id }, m.role === 'ai' ? h('div', { class: 'ai-row' }, icon('spark', 'avatar'), bubble) : bubble);
     if (m.role === 'ai' && m.events && m.events.length) wrap.appendChild(proposalCard(m));
     return wrap;
   }
@@ -3559,24 +4130,21 @@ window.SUIVI_IMG = {
     }
     if (next) {
       rows.push({ ico: icon(next.slot === 'morning' ? 'sun' : next.slot === 'noon' ? 'noon' : 'moon', 'neutral'), title: L.SLOT_NAME[next.slot] + ' · ' + fmtTime(next.ts),
-        sub: next.list.map(function (x) { return x.drug.name + ' ' + (x.label || L.fmtNum(x.dose)); }).join(' · '), tab: 'treatments' });
+        sub: next.list.map(function (x) { return x.drug.name + ' ' + L.doseShown(x); }).join(' · '), tab: 'treatments' });
     }
 
     var map = L.entriesByDay(data), td = map[today];
     rows.push({ ico: icon('calendar', 'neutral'), title: 'Aujourd’hui', sub: td ? countsLabel(td.counts) : 'Rien de noté pour le moment', tab: 'calendar' });
 
-    L.SLOT_KEYS.some(function (k) {
-      var cfg = data.slots[k];
-      if (!cfg.enabled || L.atTime(today, cfg.time) > now || L.takenOn(data, k, today) || !L.slotDrugs(data, k, today).length) return false;
-      rows.push({ ico: icon('check', 'neutral'), title: L.SLOT_NAME[k] + ' à confirmer', sub: 'Touche pour la marquer comme faite', run: function () { markSlotDone(k, today); } });
-      return true;
-    });
+    /* prises en retard : bannière rouge au-dessus (alertBanners) */
 
     var rem = L.pharmacyReminders(data, now)[0];
     if (rem) {
-      rows.push({ ico: kindIcon('pharmacy'), title: rem.due ? 'Renouvellement possible dès maintenant' : 'Renouvellement ' + (rem.daysLeft === 1 ? 'demain' : 'dans ' + rem.daysLeft + ' jours'),
+      var remWord = rem.rx === 'weekly' ? 'Délivrance' : 'Renouvellement';
+      rows.push({ ico: kindIcon('pharmacy'), title: rem.due ? remWord + ' possible dès maintenant' : remWord + ' ' + (rem.daysLeft === 1 ? 'demain' : 'dans ' + rem.daysLeft + ' jours'),
         sub: rem.label + ' · le ' + L.fmtDay(rem.day), tab: 'treatments' });
     }
+    /* périmés à jeter : bannière rouge au-dessus (alertBanners) */
     var low = data.drugs.map(function (d) { return { d: d, s: L.stockInfo(d, now, data) }; }).filter(function (x) { return x.s && x.s.low; })[0];
     if (low) rows.push({ ico: icon('medication', 'neutral'), title: 'Stock bas : ' + low.d.name, sub: low.s.daysLeft == null ? 'Il reste ' + L.fmtNum(low.s.remaining) + (low.s.remaining > 1 ? ' comprimés' : ' comprimé') : low.s.daysLeft === 0 ? 'À renouveler maintenant' : 'Il reste environ ' + low.s.daysLeft + (low.s.daysLeft > 1 ? ' jours' : ' jour'), tab: 'treatments' });
 
@@ -3588,8 +4156,38 @@ window.SUIVI_IMG = {
     return card;
   }
 
+  /* Bannières rouges de l'accueil : prise en retard, comprimés périmés à jeter (comme la notification, avec ses boutons) */
+  function alertBanner(title, body, buttons) {
+    return h('div', { class: 'alert-banner', role: 'alert' },
+      h('div', { class: 'ab-top' }, h('span', { class: 'ab-dot', 'aria-hidden': 'true' }), h('span', { text: 'Suivi Santé' })),
+      h('div', { class: 'ab-title', text: title }),
+      h('div', { class: 'ab-body', text: body }),
+      h('div', { class: 'ab-actions' }, buttons.map(function (b) {
+        return h('button', { type: 'button', class: 'ab-btn' + (b.main ? ' main' : ''), text: b.text, onclick: b.run });
+      })));
+  }
+
+  function alertBanners() {
+    var now = Date.now(), today = startOfDay(now), out = [];
+    L.lateSlots(data, now).forEach(function (x) {
+      var mins = Math.max(0, Math.round((now - x.ts) / 60000));
+      var late = mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h' + (mins % 60 ? ' ' + (mins % 60 < 10 ? '0' : '') + (mins % 60) : '');
+      var body = x.cfg.hideNames ? 'C’est l’heure de ta ' + L.SLOT_NAME[x.slot].toLowerCase() + '.' : x.list.map(function (y) { return y.drug.name + ' ' + L.doseShown(y); }).join(' · ');
+      var extra = { kind: 'slot', slot: x.slot, day: today, key: x.slot + ':' + today, title: L.SLOT_NAME[x.slot], body: body, mode: x.cfg.mode, sound: x.cfg.sound, sticky: x.cfg.sticky !== false };
+      out.push(alertBanner(L.SLOT_NAME[x.slot] + ' en retard (' + late + ')', body, [
+        { text: 'Fait', main: true, run: function () { markSlotDone(x.slot, today); } },
+        { text: 'Reporter', run: function () { openSnooze(extra); } }]));
+    });
+    var ex = L.expiryBanner(data, now);
+    if (ex) out.push(alertBanner(ex.title, ex.body + '. À rapporter à la pharmacie.', [
+      { text: 'Fait', main: true, run: function () { discardExpired(ex.extra); } },
+      { text: 'Rappel demain', run: function () { expiryTomorrow(ex.extra); } }]));
+    return out;
+  }
+
   function viewChat() {
     var frag = h('div');
+    alertBanners().forEach(function (b) { frag.appendChild(b); });
     if (data.drugs.length || data.symptoms.length || data.pharmacy.length) frag.appendChild(todayCard());
     if (!getKey()) {
       frag.appendChild(h('div', { class: 'notice' },
@@ -3685,6 +4283,117 @@ window.SUIVI_IMG = {
     });
   }
 
+  /* ---------- Recherche (calendrier et conversation) ---------- */
+
+  function fold(x) { return String(x == null ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function matchesAll(hay, terms) { for (var i = 0; i < terms.length; i++) if (hay.indexOf(terms[i]) < 0) return false; return true; }
+  function termsOf(q) { return fold(q).split(/\s+/).filter(Boolean); }
+
+  function entryText(kind, it) {
+    var t = [KIND_LABEL[kind], KIND_SHORT[kind]];
+    Object.keys(it).forEach(function (k) {
+      var v = it[k];
+      if (k === 'id' || k === 'ts' || k === 'endTs') return;
+      if (typeof v === 'string' || typeof v === 'number') t.push(v);
+      else if (Array.isArray(v)) v.forEach(function (x) { t.push(typeof x === 'object' && x ? (x.name || '') : x); });
+    });
+    t.push(new Date(it.ts).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+    return fold(t.join(' '));
+  }
+
+  function searchButton(label, onclick) {
+    return h('button', { class: 'search-btn', type: 'button', onclick: onclick }, icon('search', 'neutral sm'), h('span', { text: label }));
+  }
+
+  /* Recherche dans toutes les saisies : texte, nom, note, dose, date… Touche un résultat pour aller à son jour. */
+  function openEntrySearch() {
+    var input = h('input', { type: 'search', id: 'q-entries', placeholder: 'Ex. migraine, Nefopam, octobre…', autocomplete: 'off', 'aria-label': 'Rechercher une saisie' });
+    var info = h('div', { class: 'small muted', style: 'margin:8px 0' });
+    var out = h('div', { class: 'search-results' });
+    var kindFilter = null;
+    var chips = h('div', { class: 'chips' });
+    function drawChips() {
+      chips.textContent = '';
+      chips.appendChild(h('button', { type: 'button', class: 'chip' + (kindFilter ? '' : ' on'), text: 'Tout', onclick: function () { kindFilter = null; drawChips(); run(); } }));
+      KINDS.forEach(function (k) {
+        chips.appendChild(h('button', { type: 'button', class: 'chip' + (kindFilter === k ? ' on' : ''), text: KIND_SHORT[k], onclick: function () { kindFilter = kindFilter === k ? null : k; drawChips(); run(); } }));
+      });
+    }
+    function run() {
+      var terms = termsOf(input.value);
+      out.textContent = '';
+      if (!terms.length && !kindFilter) { info.textContent = 'Écris un mot pour retrouver une saisie ancienne.'; return; }
+      var res = [];
+      KINDS.forEach(function (k) {
+        if (kindFilter && kindFilter !== k) return;
+        (arrFor(k) || []).forEach(function (it) { if (!terms.length || matchesAll(entryText(k, it), terms)) res.push({ kind: k, it: it }); });
+      });
+      res.sort(function (a, b) { return b.it.ts - a.it.ts; });
+      info.textContent = res.length ? res.length + ' résultat' + (res.length > 1 ? 's' : '') + (res.length > 80 ? ' (les 80 plus récents affichés)' : '') : 'Aucune saisie trouvée.';
+      res.slice(0, 80).forEach(function (r) {
+        var sub = entrySub(r.kind, r.it);
+        out.appendChild(h('button', {
+          class: 'entry', type: 'button', onclick: function () {
+            var d = startOfDay(r.it.ts);
+            ui.tab = 'calendar'; ui.month = { y: new Date(d).getFullYear(), m: new Date(d).getMonth() }; ui.selDay = d; ui.scrollPanel = true; ui.animate = true;
+            closeSheet(); render();
+          }
+        }, kindIcon(r.kind),
+          h('div', { class: 'meta' },
+            h('div', { class: 'kind', text: KIND_LABEL[r.kind] }),
+            h('div', { class: 'name', text: r.it.name }),
+            sub ? h('div', { class: 'sub', text: sub }) : null),
+          h('div', { class: 'time', text: new Date(r.it.ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit' }) })));
+      });
+    }
+    input.addEventListener('input', run);
+    drawChips(); run();
+    openSheet('Rechercher une saisie', h('div', null, input, h('div', { style: 'height:8px' }), chips, info, out));
+    setTimeout(function () { try { input.focus(); } catch (e) { /* sans importance */ } }, 250);
+  }
+
+  /* Recherche dans la conversation : touche un résultat pour retrouver le message */
+  function openChatSearch() {
+    var input = h('input', { type: 'search', id: 'q-chat', placeholder: 'Un mot de la conversation…', autocomplete: 'off', 'aria-label': 'Rechercher dans la conversation' });
+    var info = h('div', { class: 'small muted', style: 'margin:8px 0' });
+    var out = h('div', { class: 'search-results' });
+    function textOf(m) {
+      var t = [m.text || ''];
+      (m.events || []).forEach(function (ev) { t.push(ev.name || '', ev.detail || ''); });
+      return t.join(' · ');
+    }
+    function run() {
+      var terms = termsOf(input.value);
+      out.textContent = '';
+      if (!terms.length) { info.textContent = 'Écris un mot pour retrouver un ancien message.'; return; }
+      var res = ui.chat.filter(function (m) { return matchesAll(fold(textOf(m)), terms); }).reverse();
+      info.textContent = res.length ? res.length + ' message' + (res.length > 1 ? 's' : '') : 'Aucun message trouvé.';
+      res.slice(0, 80).forEach(function (m) {
+        var full = textOf(m), at = fold(full).indexOf(terms[0]);
+        var from = Math.max(0, (at < 0 ? 0 : at) - 30);
+        var snip = (from > 0 ? '…' : '') + full.slice(from, from + 110) + (full.length > from + 110 ? '…' : '');
+        out.appendChild(h('button', {
+          class: 'entry', type: 'button', onclick: function () {
+            closeSheet();
+            ui.stickBottom = false; render();
+            setTimeout(function () {
+              var el = document.querySelector('[data-mid="' + m.id + '"]');
+              if (!el) { toast('Message introuvable.'); return; }
+              el.scrollIntoView({ block: 'center' });
+              el.classList.add('flash');
+              setTimeout(function () { el.classList.remove('flash'); }, 2200);
+            }, 200);
+          }
+        }, icon(m.role === 'ai' ? 'spark' : 'note', 'neutral'),
+          h('div', { class: 'meta' }, h('div', { class: 'kind', text: m.role === 'ai' ? 'IA' : 'Toi' }), h('div', { class: 'sub', style: 'white-space:normal', text: snip }))));
+      });
+    }
+    input.addEventListener('input', run);
+    run();
+    openSheet('Rechercher dans la conversation', h('div', null, input, info, out));
+    setTimeout(function () { try { input.focus(); } catch (e) { /* sans importance */ } }, 250);
+  }
+
   /* ---------- Onglet : Calendrier ---------- */
 
   function shiftMonth(delta) {
@@ -3701,6 +4410,7 @@ window.SUIVI_IMG = {
     var map = L.entriesByDay(data);
     var todayTs = startOfDay(Date.now());
 
+    frag.appendChild(searchButton('Rechercher une saisie', openEntrySearch));
     frag.appendChild(h('div', { class: 'cal-head' },
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Mois précédent', text: '‹', onclick: function () { shiftMonth(-1); } }),
       h('h2', { text: new Date(y, m, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) }),
@@ -4032,7 +4742,7 @@ window.SUIVI_IMG = {
       if (d.diseaseNames && d.diseaseNames.length) lines.push(['Pour', d.diseaseNames.join(', ')]);
       if (d.action) lines.push(['Action', d.action]);
       lines.push(['Prises', d.slots.length ? L.posologyText(d) : L.cleanEvery(d.every) ? 'Prise ' + L.everyText(d) : 'Pris si besoin']);
-      lines.push(['Stock à l’arrêt', d.stockLeft == null ? 'Non renseigné' : doseLabel(d.stockLeft)]);
+      lines.push(['Stock à l’arrêt', d.stockLeft == null ? 'Non renseigné' : doseLabel(d.stockLeft) + (d.lotsLeft && d.lotsLeft.length > 1 ? ' (' + lotsText(d.lotsLeft) + ')' : '')]);
       if (d.sideEffects && d.sideEffects.length) lines.push(['Effets indésirables', d.sideEffects.join(', ')]);
       if (d.note) lines.push(['Notes', d.note]);
       card.appendChild(h('details', { class: 'old-drug' },
@@ -4306,19 +5016,47 @@ window.SUIVI_IMG = {
   }
 
   function openSnooze(extra) {
+    function doSnooze(m) {
+      if (window.SuiviNotif && window.SuiviNotif.snooze) window.SuiviNotif.snooze(extra, m);
+      closeSheet(); toast('Rappel reporté de ' + L.delayText(m) + '.');
+    }
+    var sNum = h('input', { type: 'number', inputmode: 'numeric', min: '1', step: '1', placeholder: 'Ex. 45', 'aria-label': 'Délai personnalisé' });
+    var sUnit = h('select', { 'aria-label': 'Unité du délai' }, h('option', { value: '1', text: 'minutes' }), h('option', { value: '60', text: 'heures' }));
     var body = h('div', null,
       h('p', { class: 'small muted', text: L.SLOT_NAME[extra.slot] + ' : le rappel reviendra après ce délai.' }),
       h('div', { class: 'snooze' }, [10, 20, 30].map(function (m) {
-        return h('button', { class: 'btn', type: 'button', text: 'Dans ' + m + ' min', onclick: function () {
-          if (window.SuiviNotif && window.SuiviNotif.snooze) window.SuiviNotif.snooze(extra, m);
-          closeSheet(); toast('Rappel reporté de ' + m + ' min.');
-        } });
+        return h('button', { class: 'btn', type: 'button', text: 'Dans ' + m + ' min', onclick: function () { doSnooze(m); } });
       })),
+      h('div', { class: 'custom-delay' }, h('span', { class: 'small muted', text: 'Personnalisé :' }), sNum, sUnit,
+        h('button', { class: 'btn small', type: 'button', text: 'Reporter', onclick: function () {
+          var v = num(sNum.value), m = v == null ? NaN : Math.round(v * Number(sUnit.value));
+          if (!(m >= 1 && m <= 720)) { toast('Choisis un délai entre 1 minute et 12 heures.'); return; }
+          doSnooze(m);
+        } })),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', text: 'Annuler', onclick: closeSheet })));
     openSheet('Reporter le rappel', body);
   }
 
+  /* Médicaments périmés : « Fait » = jetés (retirés du stock), « Rappel demain » = plus rien aujourd'hui, ça revient demain */
+  function discardExpired(extra) {
+    var n = L.discardLots(data, extra.lots, Date.now());
+    if (window.SuiviNotif && window.SuiviNotif.cancelKey && extra.key) { try { window.SuiviNotif.cancelKey(extra.key); } catch (e) { /* sans importance */ } }
+    if (save()) toast(n ? 'Comprimés périmés retirés de ton stock.' : 'Déjà retirés de ton stock.');
+    render();
+  }
+  function expiryTomorrow(extra) {
+    data.expiryMute = startOfDay(Date.now());
+    if (window.SuiviNotif && window.SuiviNotif.cancelKey && extra && extra.key) { try { window.SuiviNotif.cancelKey(extra.key); } catch (e) { /* sans importance */ } }
+    if (save()) toast('D’accord, je te le rappelle demain.');
+    render();
+  }
+
   function handleNotifAction(actionId, extra) {
+    if (extra && extra.kind === 'expiry') {
+      if (actionId === 'fait') { removeSheet(); discardExpired(extra); go('treatments'); }
+      else if (actionId === 'demain') expiryTomorrow(extra);
+      return;
+    }
     if (!extra || extra.kind !== 'slot' || L.SLOT_KEYS.indexOf(extra.slot) < 0) return;
     if (actionId === 'fait') { removeSheet(); markSlotDone(extra.slot, extra.day || Date.now()); go('treatments'); }
     else if (actionId === 'reporter') openSnooze(extra);
@@ -4360,51 +5098,126 @@ window.SUIVI_IMG = {
 
   /* ---------- Passage à la pharmacie (formulaire commun à l'agenda et à l'onglet Traitements) ---------- */
 
+  var RX_HELP = 'Hebdomadaire : rappel au bout de 7 jours. Mensuelle : au bout de 21 jours. Trimestrielle : au bout de 80 jours.';
+
+  /* Dosage : nombre + unité (mg par défaut) */
+  var STRENGTH_UNITS = ['g', 'mg', 'µg'];
+  function strengthInput(value, fallback) {
+    var m = /^\s*([0-9]+(?:[.,][0-9]+)?)\s*(.*?)\s*$/.exec(value || fallback || '');
+    var u0 = m && m[2] ? (m[2] === 'mcg' ? 'µg' : m[2]) : 'mg';
+    var n = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: m ? m[1].replace(',', '.') : '', placeholder: 'mg', 'aria-label': 'Dosage du comprimé' });
+    var u = h('select', { 'aria-label': 'Unité' }, STRENGTH_UNITS.concat(STRENGTH_UNITS.indexOf(u0) < 0 ? [u0] : []).map(function (x) {
+      var o = h('option', { value: x, text: x }); if (x === u0) o.selected = true; return o;
+    }));
+    return {
+      el: h('div', { class: 'strength-row' }, n, u), num: n, unit: u,
+      get: function () { var t = n.value.trim(); return t === '' ? '' : L.cleanStrength(t.replace('.', ',') + ' ' + u.value); }
+    };
+  }
+
+  /* Une ligne de stock : quantité, dosage, péremption (facultative) */
+  function lotRow(lot, fallbackStrength, onRemove, qtyLabel) {
+    var qty = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: '1', placeholder: '0', value: lot.count != null && lot.count !== '' ? String(lot.count) : '', 'aria-label': qtyLabel || 'Nombre de comprimés', class: 'lot-qty' });
+    var str = strengthInput(lot.strength, fallbackStrength);
+    var exp = h('input', { type: 'month', value: /^\d{4}-\d{2}/.test(lot.expiry || '') ? lot.expiry.slice(0, 7) : '', 'aria-label': 'Date de péremption (facultatif)', class: 'lot-exp' });
+    var del = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Retirer cette ligne', text: '✕', onclick: onRemove });
+    var el = h('div', { class: 'lot-row' },
+      h('label', { class: 'lot-cell' }, h('span', { class: 'small muted', text: 'Comprimés' }), qty),
+      h('span', { class: 'lot-de', text: 'de' }),
+      h('label', { class: 'lot-cell grow' }, h('span', { class: 'small muted', text: 'Dosage' }), str.el),
+      h('label', { class: 'lot-cell' }, h('span', { class: 'small muted', text: 'Péremption (facult.)' }), exp),
+      del);
+    return {
+      el: el, qty: qty,
+      read: function () { return { id: lot.id, count: num(qty.value), strength: str.get(), expiry: exp.value || '' }; }
+    };
+  }
+
   function buildPharmacyFields(v) {
     var rx = v.rx || 'monthly';
-    var qty = {};
-    (v.items || []).forEach(function (i) { qty[i.drugId] = i.qty; });
+    var given = {};
+    (v.items || []).forEach(function (i) { (given[i.drugId] = given[i.drugId] || []).push(i); });
     var when = h('input', { type: 'datetime-local', id: 'f-when', value: L.toLocalInput(v.ts || Date.now()), 'aria-label': 'Date et heure' });
     var preview = h('div', { class: 'notice info' });
     function drawPreview() {
       var ts = Date.parse(when.value);
       if (isNaN(ts)) ts = Date.now();
       var r = L.RX[rx];
-      preview.textContent = 'Rappel de renouvellement prévu le ' + fmtDayLong(L.reminderDay({ ts: ts, rx: rx })) + ' (' + r.days + ' jours après ce passage).';
+      preview.textContent = (rx === 'weekly' ? 'Prochaine délivrance prévue le ' : 'Rappel de renouvellement prévu le ') + fmtDayLong(L.reminderDay({ ts: ts, rx: rx })) + ' (' + r.days + ' jours après ce passage).';
     }
     when.addEventListener('input', drawPreview);
 
-    var rxSeg = segmented([['monthly', 'Mensuelle'], ['quarterly', 'Trimestrielle']], rx, function (val) { rx = val; drawPreview(); });
-    var inputs = {};
+    var rxSeg = segmented(L.RX_KEYS.map(function (k) { return [k, L.RX[k].short]; }), rx, function (val) { rx = val; drawPreview(); });
+    var rows = {};
     var drugBox = h('div', { class: 'drug-qty' });
     if (!data.drugs.length) {
       drugBox.appendChild(h('p', { class: 'small muted', text: 'Ajoute tes traitements dans l’onglet Traitements pour indiquer ici ce que tu as récupéré.' }));
     }
+    var picked = {};
     data.drugs.forEach(function (d) {
-      var inp = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: '1', placeholder: '0', value: qty[d.id] != null ? String(qty[d.id]) : '', 'aria-label': 'Comprimés récupérés : ' + d.name });
-      inputs[d.id] = inp;
-      drugBox.appendChild(h('label', { class: 'qty-row' }, h('span', { text: d.name + (d.strength ? ' ' + d.strength : '') }), inp));
+      rows[d.id] = [];
+      var list = h('div');
+      function addRow(it) {
+        var r = lotRow({ count: it && it.qty, strength: (it && it.strength) || d.strength, expiry: it && it.expiry }, d.strength, function () {
+          rows[d.id].splice(rows[d.id].indexOf(r), 1); r.el.remove();
+          if (!rows[d.id].length) addRow(null);
+        }, 'Comprimés récupérés : ' + d.name);
+        rows[d.id].push(r); list.appendChild(r.el);
+        return r;
+      }
+      /* Détails repliés : ils ne s'ouvrent qu'une fois le traitement sélectionné */
+      var details = h('div', { class: 'drug-details' }, list,
+        h('button', { type: 'button', class: 'btn small', text: '+ Un autre dosage', onclick: function () { addRow(null); } }));
+      var head = h('button', { type: 'button', class: 'drug-pick' });
+      function draw() {
+        var on = !!picked[d.id];
+        head.textContent = (on ? '✓ ' : '+ ') + d.name + (d.strength ? ' ' + d.strength : '');
+        head.className = 'drug-pick' + (on ? ' on' : '');
+        head.setAttribute('aria-expanded', on ? 'true' : 'false');
+        details.hidden = !on;
+      }
+      head.addEventListener('click', function () {
+        picked[d.id] = !picked[d.id];
+        draw();
+        if (picked[d.id]) { var first = rows[d.id][0]; if (first && !first.qty.value) first.qty.focus(); }
+      });
+      if (given[d.id]) { picked[d.id] = true; given[d.id].forEach(addRow); } else addRow(null);
+      draw();
+      drugBox.appendChild(h('div', { class: 'drug-block' }, head, details));
     });
     var note = h('input', { type: 'text', id: 'f-note', value: v.note || '', placeholder: 'Ex. pharmacie de la gare', 'aria-label': 'Précisions' });
     drawPreview();
 
     return {
       el: h('div', null,
-        field('Type d’ordonnance', rxSeg, 'Mensuelle : rappel au bout de 21 jours. Trimestrielle : rappel au bout de 80 jours.'),
+        field('Type de délivrance', rxSeg, RX_HELP),
         field('Date et heure', when),
         preview,
-        data.drugs.length ? field('Comprimés récupérés (facultatif, met ton stock à jour)', drugBox) : drugBox,
+        data.drugs.length ? field('Comprimés récupérés (facultatif, met ton stock à jour)', drugBox, 'Touche un traitement pour indiquer ce que tu as récupéré : nombre de comprimés, dosage et, si tu veux, la date de péremption.') : drugBox,
         field('Précisions (facultatif)', note)),
       read: function () {
         var ts = Date.parse(when.value);
         var items = [];
         data.drugs.forEach(function (d) {
-          var n = num(inputs[d.id].value);
-          if (n > 0) items.push({ drugId: d.id, name: d.name, qty: n });
+          if (!picked[d.id]) return;
+          rows[d.id].forEach(function (r) {
+            var x = r.read();
+            if (x.count > 0) items.push({ drugId: d.id, name: d.name, qty: x.count, strength: x.strength || d.strength || '', expiry: x.expiry });
+          });
         });
         return { name: 'Passage à la pharmacie', ts: isNaN(ts) ? Date.now() : ts, rx: rx, items: items, note: note.value.trim() };
       }
     };
+  }
+
+  /* Changement de traitement noté (calendrier ou chat) : reporté dans l'onglet Traitements,
+     seulement si c'est le changement le plus récent pour ce médicament (une saisie d'un souvenir ancien ne modifie rien) */
+  function applyChange(ch) {
+    var k = L.normName(ch.name);
+    var later = data.changes.some(function (c) { return c !== ch && c.id !== ch.id && L.normName(c.name) === k && c.ts > ch.ts && c.how !== 'Autre'; });
+    if (later) return '';
+    var r = L.applyTreatmentChange(data, ch, Date.now());
+    return r.action === 'none' ? '' : r.text;
   }
 
   /* Après une prise « si besoin » : stock restant du médicament, s'il est suivi dans Traitements */
@@ -4422,12 +5235,21 @@ window.SUIVI_IMG = {
 
   /* Ajoute au stock les comprimés récupérés (une seule fois, à l'enregistrement du passage) */
   function applyPharmacyStock(vals) {
-    (vals.items || []).forEach(function (it) {
-      var d = data.drugs.filter(function (x) { return x.id === it.drugId; })[0];
-      if (!d || !(it.qty > 0)) return;
-      var base = L.stockAt(d, vals.ts, data);
+    var byDrug = {};
+    (vals.items || []).forEach(function (it) { if (it.qty > 0) (byDrug[it.drugId] = byDrug[it.drugId] || []).push(it); });
+    Object.keys(byDrug).forEach(function (id) {
+      var d = data.drugs.filter(function (x) { return x.id === id; })[0];
+      if (!d) return;
+      var lots = (L.lotsAt(d, vals.ts, data) || []).filter(function (l) { return l.count > 0; });
+      byDrug[id].forEach(function (it) {
+        var st = L.cleanStrength(it.strength || d.strength || ''), mg = L.strengthMg(st), ex = it.expiry || '';
+        var same = lots.filter(function (l) { return (l.expiry || '') === ex && (mg != null ? L.strengthMg(l.strength) === mg : L.cleanStrength(l.strength) === st); })[0];
+        if (same) same.count += it.qty;
+        else lots.push({ id: L.uid(), strength: st, count: it.qty, expiry: ex });
+      });
       var asOf = d.stock && d.stock.asOf > vals.ts ? d.stock.asOf : vals.ts;
-      d.stock = { count: (base || 0) + it.qty, asOf: asOf };
+      var clean = L.cleanLots(lots, d.strength);
+      d.stock = { asOf: asOf, lots: clean, count: L.lotsTotal(clean) };
     });
   }
 
@@ -4577,15 +5399,24 @@ window.SUIVI_IMG = {
 
   function doseLabel(n) { return L.fmtNum(n) + (n > 1 ? ' comprimés' : ' comprimé'); }
 
+  /* "50 de 20 mg · 30 de 10 mg" */
+  function lotsText(lots) {
+    return lots.map(function (l) { return L.fmtNum(l.count) + (l.strength ? ' de ' + l.strength : (l.count > 1 ? ' comprimés' : ' comprimé')) + (l.expiry ? ' (pér. ' + L.fmtExpiry(l) + ')' : ''); }).join(' · ');
+  }
+
   function stockLine(d, now) {
     var s = L.stockInfo(d, now, data);
     if (!s) return { text: 'Stock non renseigné', low: false };
-    var t = L.fmtNum(s.remaining) + (s.remaining > 1 ? ' comprimés' : ' comprimé') + ' (estimation)';
+    var several = s.lots.length > 1 || s.lots.some(function (l) { return l.expiry || (l.strength && L.strengthMg(l.strength) !== L.strengthMg(d.strength)); });
+    var t = L.fmtNum(s.remaining) + (s.remaining > 1 ? ' comprimés' : ' comprimé') + ' (estimation)' + (several && s.lots.length ? ' : ' + lotsText(s.lots) : '');
     if (s.daysLeft != null) {
       t += s.daysLeft === 0 ? ' · à renouveler maintenant'
         : ' · environ ' + s.daysLeft + (s.daysLeft > 1 ? ' jours' : ' jour') + (s.lastDay != null ? ', jusqu’au ' + L.fmtDay(s.lastDay) : '');
     }
-    return { text: t, low: s.low };
+    var warn = [];
+    s.expired.forEach(function (l) { warn.push(L.fmtNum(l.count) + (l.strength ? ' de ' + l.strength : '') + ' périmé' + (l.count > 1 ? 's' : '') + ' (' + L.fmtExpiry(l) + ') : à rapporter à la pharmacie, plus comptés'); });
+    s.expiringSoon.forEach(function (l) { warn.push(L.fmtNum(l.count) + (l.strength ? ' de ' + l.strength : '') + ' à utiliser avant fin ' + L.fmtExpiry(l)); });
+    return { text: t, low: s.low, warn: warn };
   }
 
   function viewTreatments() {
@@ -4612,7 +5443,7 @@ window.SUIVI_IMG = {
       list.forEach(function (x) {
         card.appendChild(h('div', { class: 'slot-line' },
           h('span', { class: 'nm', text: x.drug.name + (x.drug.strength ? ' ' + x.drug.strength : '') }),
-          h('span', { class: 'small muted', text: x.label || doseLabel(x.dose) })));
+          h('span', { class: 'small muted', text: x.take || x.label || doseLabel(x.dose) })));
       });
       if (list.length) {
         var done = L.takenOn(data, k, today);
@@ -4622,7 +5453,7 @@ window.SUIVI_IMG = {
           : h('button', { class: 'btn small block', type: 'button', style: 'margin-top:8px', text: 'Marquer comme faite', onclick: function () { markSlotDone(k, today); } }));
       }
       card.appendChild(h('div', { class: 'slot-foot' },
-        h('span', { class: 'small muted', text: cfg.notify ? '🔔 Rappel ' + MODE_LABEL[cfg.mode] + (cfg.repeat ? ', répété' : '') : 'Pas de rappel' }),
+        h('span', { class: 'small muted', text: cfg.notify ? '🔔 Rappel ' + MODE_LABEL[cfg.mode] + repeatSummary(cfg) : 'Pas de rappel' }),
         h('button', { class: 'btn small', type: 'button', text: 'Régler', onclick: function () { openSlotSettings(k); } })));
       frag.appendChild(card);
     });
@@ -4646,19 +5477,38 @@ window.SUIVI_IMG = {
         card.appendChild(h('div', { class: 'next-dose', text: nd == null ? 'Prochaine prise : traitement terminé' : 'Prochaine prise le : ' + fmtDayLong(nd) + (dd === 0 ? ' (aujourd’hui)' : dd === 1 ? ' (demain)' : '') }));
       }
       if (d.steps.length > 1) card.appendChild(h('div', { class: 'small muted', text: 'Prise progressive en ' + d.steps.length + ' étapes' }));
+      var todayParts = L.SLOT_KEYS.map(function (k) {
+        var x = L.slotDrugs({ drugs: [d], taken: data.taken, meds: data.meds }, k, today, now).filter(function (y) { return y.drug === d; })[0];
+        return x ? L.SLOT_SHORT[k] + ' ' + (x.take || x.label || doseLabel(x.dose)) : null;
+      }).filter(Boolean);
+      if (todayParts.length && (d.steps.length > 1 || todayParts.some(function (t) { return /×/.test(t); }))) {
+        card.appendChild(h('div', { class: 'small', text: 'Aujourd’hui : ' + todayParts.join(' · ') }));
+      }
       var si = L.stockInfo(d, now, data);
       if (si) {
         var mv = si.daysLeft != null ? si.daysLeft : si.remaining;
         card.appendChild(h('div', { class: 'meter' + (st.low ? ' low' : ''), 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(4, Math.min(100, Math.round(mv / 30 * 100))) + '%' })));
       }
       card.appendChild(h('div', { class: 'stock' + (st.low ? ' low' : ''), text: (st.low ? '⚠ ' : '') + st.text }));
+      (st.warn || []).forEach(function (w) { card.appendChild(h('div', { class: 'stock low', text: '⚠ ' + w })); });
+      if (si) si.expired.forEach(function (l) {
+        var bin = h('span', { class: 'btn small danger', role: 'button', tabindex: '0', text: 'Je les ai jetés (' + L.fmtNum(l.count) + (l.strength ? ' de ' + l.strength : '') + ')' });
+        function discard(e) {
+          e.stopPropagation(); e.preventDefault();
+          if (L.discardLot(d, l.id, Date.now(), data) && save()) toast('Retirés de ton stock.');
+          render();
+        }
+        bin.addEventListener('click', discard);
+        bin.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') discard(e); });
+        card.appendChild(h('div', { style: 'margin-top:8px' }, bin));
+      });
       frag.appendChild(card);
     });
 
     /* Pharmacie */
     frag.appendChild(h('h2', { class: 'sec', text: 'Pharmacie' }));
     var pcard = h('div', { class: 'card' });
-    pcard.appendChild(h('p', { class: 'small muted', style: 'margin:0 0 10px', text: 'Note chaque passage : il apparaît en vert dans le calendrier et programme le rappel de renouvellement (21 jours pour une ordonnance mensuelle, 80 jours pour une trimestrielle).' }));
+    pcard.appendChild(h('p', { class: 'small muted', style: 'margin:0 0 10px', text: 'Note chaque passage : il apparaît en vert dans le calendrier et programme le rappel (7 jours pour une délivrance hebdomadaire, 21 pour une ordonnance mensuelle, 80 pour une trimestrielle).' }));
     pcard.appendChild(h('button', {
       class: 'btn primary block', type: 'button', text: 'Je suis allé à la pharmacie',
       onclick: function () { openForm('pharmacy', null, { defaultTs: Date.now() }); }
@@ -4666,17 +5516,23 @@ window.SUIVI_IMG = {
     var rem = L.pharmacyReminders(data, now);
     rem.forEach(function (r) {
       pcard.appendChild(h('div', { class: 'remind' + (r.due ? ' due' : '') },
-        h('div', { class: 'nm', text: r.label.replace('Ordonnance', 'Renouvellement') + ' possible le ' + L.fmtDay(r.day) }),
+        h('div', { class: 'nm', text: L.RX[r.rx].renew + (r.rx === 'weekly' ? ' le ' : ' possible le ') + L.fmtDay(r.day) }),
         h('div', { class: 'small muted', text: (r.due ? 'Dès maintenant' : r.daysLeft === 1 ? 'Demain' : 'Dans ' + r.daysLeft + ' jours') + ' · dernier passage le ' + L.fmtDay(r.visit.ts) })));
     });
     var ps = data.pharmacySettings;
     pcard.appendChild(h('div', { class: 'slot-foot' },
-      h('span', { class: 'small muted', text: ps.notify ? '🔔 Rappel à ' + ps.time.replace(':', ' h ') + ', ' + MODE_LABEL[ps.mode] : 'Pas de rappel de renouvellement' }),
+      h('span', { class: 'small muted', text: (ps.notify ? '🔔 Rappel à ' + ps.time.replace(':', ' h ') + ', ' + MODE_LABEL[ps.mode] : 'Pas de rappel de renouvellement') + (ps.expiry !== false ? ' · périmés signalés' : '') }),
       h('button', { class: 'btn small', type: 'button', text: 'Régler', onclick: openPharmacySettings })));
     frag.appendChild(pcard);
 
     /* Notifications à venir */
-    var up = L.upcomingNotifications(data, now, 2);
+    var up = [];
+    L.upcomingNotifications(data, now, 2).forEach(function (n) {
+      [n.ts].concat((n.repeats || []).map(function (m) { return n.ts + m * 60000; })).forEach(function (t, i) {
+        if (t > now) up.push({ title: n.title + (i ? ' (rappel +' + L.delayText(n.repeats[i - 1]) + ')' : ''), body: n.body, ts: t });
+      });
+    });
+    up.sort(function (a, b) { return a.ts - b.ts; });
     var det = h('details', { class: 'card' }, h('summary', { text: 'Prochaines notifications (' + up.length + ')' }));
     if (!up.length) det.appendChild(h('p', { class: 'small muted', text: 'Aucune notification programmée. Active un rappel dans une prise.' }));
     up.slice(0, 8).forEach(function (n) {
@@ -4686,6 +5542,12 @@ window.SUIVI_IMG = {
     });
     frag.appendChild(det);
     return frag;
+  }
+
+  function repeatSummary(cfg) {
+    var r = L.slotRepeats(cfg);
+    if (!r.length) return '';
+    return ', répété ' + (r.length === 1 ? 'une fois' : r.length + ' fois') + ' (' + r.map(function (m) { return '+' + L.delayText(m); }).join(', ') + ')';
   }
 
   function soundSelect(value) {
@@ -4698,9 +5560,49 @@ window.SUIVI_IMG = {
     var cfg = Object.assign({}, data.slots[key]);
     var time = h('input', { type: 'time', id: 'sl-time', value: cfg.time, 'aria-label': 'Heure' });
     var sound = soundSelect(cfg.sound);
-    var repeat = h('select', { 'aria-label': 'Répéter le rappel' }, [[0, 'Ne pas répéter'], [10, 'Dans 10 minutes'], [30, 'Dans 30 minutes']].map(function (o) {
-      return h('option', { value: String(o[0]), text: o[1], selected: o[0] === (cfg.repeat || 0) });
-    }));
+    /* Rappels répétés : plusieurs délais possibles, dont des délais personnalisés */
+    var repeats = L.slotRepeats(cfg);
+    var repeatBox = h('div');
+    function drawRepeats() {
+      repeatBox.textContent = '';
+      var presets = [5, 10, 15, 20, 30, 45, 60];
+      var all = presets.concat(repeats.filter(function (m) { return presets.indexOf(m) < 0; })).sort(function (a, b) { return a - b; });
+      var chips = h('div', { class: 'chips' });
+      all.forEach(function (m) {
+        var on = repeats.indexOf(m) >= 0, custom = presets.indexOf(m) < 0;
+        chips.appendChild(h('button', {
+          type: 'button', class: 'chip' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false',
+          text: (on ? '✓ ' : '') + '+' + L.delayText(m) + (custom ? ' ✕' : ''),
+          onclick: function () {
+            var i = repeats.indexOf(m);
+            if (i >= 0) repeats.splice(i, 1); else if (repeats.length >= 10) { toast('10 rappels maximum par prise.'); return; } else repeats.push(m);
+            repeats.sort(function (a, b) { return a - b; });
+            drawRepeats();
+          }
+        }));
+      });
+      var customBtn = h('button', { type: 'button', class: 'chip', text: '+ Personnalisé' });
+      chips.appendChild(customBtn);
+      repeatBox.appendChild(chips);
+      var customRow = h('div', { class: 'custom-delay', hidden: true });
+      var cNum = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: '720', step: '1', placeholder: 'Ex. 40', 'aria-label': 'Délai personnalisé' });
+      var cUnit = h('select', { 'aria-label': 'Unité du délai' }, h('option', { value: '1', text: 'minutes' }), h('option', { value: '60', text: 'heures' }));
+      var cAdd = h('button', { type: 'button', class: 'btn small', text: 'Ajouter' });
+      cAdd.addEventListener('click', function () {
+        var v = num(cNum.value), m = v == null ? NaN : Math.round(v * Number(cUnit.value));
+        if (!(m >= 1 && m <= 720)) { toast('Choisis un délai entre 1 minute et 12 heures.'); return; }
+        if (repeats.indexOf(m) < 0) { if (repeats.length >= 10) { toast('10 rappels maximum par prise.'); return; } repeats.push(m); }
+        repeats.sort(function (a, b) { return a - b; });
+        drawRepeats();
+      });
+      customRow.appendChild(h('span', { class: 'small muted', text: 'Après' }));
+      customRow.appendChild(cNum); customRow.appendChild(cUnit); customRow.appendChild(cAdd);
+      customBtn.addEventListener('click', function () { customRow.hidden = !customRow.hidden; if (!customRow.hidden) cNum.focus(); });
+      repeatBox.appendChild(customRow);
+      repeatBox.appendChild(h('div', { class: 'small muted', style: 'margin-top:6px', text: repeats.length
+        ? 'Rappels : à ' + time.value.replace(':', ' h ') + ', puis ' + repeats.map(function (m) { return '+' + L.delayText(m); }).join(', ') + '. Ils s’arrêtent tous dès que tu appuies sur « Fait ».'
+        : 'Un seul rappel. Choisis un ou plusieurs délais pour être rappelé si tu n’as pas réagi.' }));
+    }
     var notifBox = h('div');
     function drawNotif() {
       notifBox.textContent = '';
@@ -4711,10 +5613,13 @@ window.SUIVI_IMG = {
         notifBox.appendChild(field('Son', h('div', { class: 'tag-input' }, sound,
           h('button', { class: 'btn small', type: 'button', text: '▶ Écouter', onclick: function () { playSound(sound.value); } }))));
       }
-      notifBox.appendChild(field('Si je n’ai pas réagi', repeat));
+      drawRepeats();
+      notifBox.appendChild(field('Me le rappeler encore si je n’ai pas réagi (plusieurs choix possibles)', repeatBox));
+      notifBox.appendChild(switchRow('Impossible à effacer sans « Fait »', cfg.sticky !== false, function (v) { cfg.sticky = v; }, 'La notification reste affichée tant que tu n’as pas appuyé sur « Fait » ou « Reporter ». Sur Android 14 et plus, le téléphone autorise quand même à la balayer quand il est déverrouillé.'));
       notifBox.appendChild(switchRow('Masquer le nom des médicaments', cfg.hideNames, function (v) { cfg.hideNames = v; }, 'La notification dit seulement « C’est l’heure de ta prise », utile si ton écran est visible par d’autres.'));
     }
     drawNotif();
+    time.addEventListener('change', function () { if (cfg.notify) drawRepeats(); });
 
     var inSlot = L.slotDrugs(data, key, L.startOfDay(Date.now()));
     var body = h('div', null,
@@ -4724,16 +5629,17 @@ window.SUIVI_IMG = {
       notifBox,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', text: 'Tester', onclick: function () {
-          var list = inSlot.length ? inSlot.map(function (x) { return x.drug.name + ' ' + (x.label || L.fmtNum(x.dose)); }).join(' · ') : 'Exemple de rappel';
+          var list = inSlot.length ? inSlot.map(function (x) { return x.drug.name + ' ' + L.doseShown(x); }).join(' · ') : 'Exemple de rappel';
           var td = L.startOfDay(Date.now());
           showNotification({ title: L.SLOT_NAME[key], body: cfg.hideNames ? 'C’est l’heure de ta ' + L.SLOT_NAME[key].toLowerCase() + '.' : list, mode: cfg.mode, sound: sound.value,
-            kind: 'slot', slot: key, extra: { kind: 'slot', slot: key, day: td, key: key + ':' + td, title: L.SLOT_NAME[key], body: list, mode: cfg.mode, sound: sound.value } });
+            kind: 'slot', slot: key, sticky: cfg.sticky !== false, extra: { kind: 'slot', slot: key, day: td, key: key + ':' + td, title: L.SLOT_NAME[key], body: list, mode: cfg.mode, sound: sound.value, sticky: cfg.sticky !== false } });
         } }),
         h('button', {
           class: 'btn primary', type: 'button', text: 'Enregistrer', onclick: function () {
             cfg.time = time.value || cfg.time;
             cfg.sound = sound.value;
-            cfg.repeat = Number(repeat.value) || 0;
+            cfg.repeats = repeats.slice();
+            cfg.repeat = repeats[0] || 0;
             data.slots[key] = cfg;
             save(); closeSheet(); render(); toast('Prise enregistrée.');
           }
@@ -4755,11 +5661,21 @@ window.SUIVI_IMG = {
     }
     draw();
     var body = h('div', null,
-      switchRow('Rappel de renouvellement', cfg.notify, function (v) { cfg.notify = v; draw(); }, '21 jours après un passage pour une ordonnance mensuelle, 80 jours pour une trimestrielle.'),
+      switchRow('Rappel de renouvellement', cfg.notify, function (v) { cfg.notify = v; draw(); }, '7 jours après un passage pour une délivrance hebdomadaire, 21 jours pour une ordonnance mensuelle, 80 jours pour une trimestrielle.'),
       box,
+      switchRow('Rappel des médicaments périmés', cfg.expiry !== false, function (v) { cfg.expiry = v; }, 'Chaque jour, tant qu’il reste dans ton stock des comprimés périmés, avec les boutons « Fait » (jetés : retirés du stock) et « Rappel demain ». S’arrête aussi dès que ces comprimés-là sont finis. Même heure et même son que le rappel de renouvellement.'),
+      switchRow('Rappel des périmés impossible à effacer sans « Fait »', cfg.expirySticky !== false, function (v) { cfg.expirySticky = v; }, 'Comme pour les prises : la notification reste affichée jusqu’à « Fait » ou « Rappel demain ».'),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', text: 'Tester', onclick: function () {
           showNotification({ title: 'Renouvellement d’ordonnance', body: 'Tu peux renouveler ton ordonnance mensuelle à partir d’aujourd’hui.', mode: cfg.mode, sound: sound.value });
+        } }),
+        h('button', { class: 'btn', type: 'button', text: 'Tester les périmés', onclick: function () {
+          var td = L.startOfDay(Date.now());
+          var list = L.expiredReminders(data, Date.now(), 0).filter(function (r) { return r.expired; });
+          var body = list.length ? list.map(function (r) { return r.text; }).join(' · ') : 'Alprazolam : 5 comprimés de 0,25 mg périmés (11/2026)';
+          var title = list.length > 1 ? 'Médicaments périmés : à jeter' : 'Médicament périmé : à jeter';
+          showNotification({ kind: 'expiry', title: title, body: body, mode: cfg.mode, sound: sound.value, sticky: cfg.expirySticky !== false,
+            extra: { kind: 'expiry', day: td, key: 'expiry-test:' + td, title: title, body: body, lots: list.map(function (r) { return { drugId: r.drug.id, lotId: r.lot.id }; }) } });
         } }),
         h('button', { class: 'btn primary', type: 'button', text: 'Enregistrer', onclick: function () {
           cfg.time = time.value || cfg.time; cfg.sound = sound.value;
@@ -4807,8 +5723,28 @@ window.SUIVI_IMG = {
       return h('button', { type: 'button', class: 'chip', text: a, onclick: function () { action.value = a; } });
     }));
     var side = tagEditor(d.sideEffects, 'Ajouter un effet (ex. nausées)', 'Nouvel effet indésirable');
-    var initialStock = item ? L.stockAt(item, now, data) : null;
-    var stock = h('input', { type: 'number', id: 'm-stock', inputmode: 'decimal', min: '0', step: '1', value: initialStock != null ? String(initialStock) : '', placeholder: 'Ex. 28', 'aria-label': 'Comprimés restants' });
+    /* Stock : une ligne par dosage (et par date de péremption) */
+    var initialLots = item ? (L.lotsAt(item, now, data) || []).filter(function (l) { return l.count > 0; }) : [];
+    var initialKey = JSON.stringify(initialLots.map(function (l) { return [l.count, L.cleanStrength(l.strength), l.expiry || '']; }));
+    var lotRows = [];
+    var lotList = h('div');
+    function addLot(l) {
+      var r = lotRow(l || { strength: strength.get() }, strength.get(), function () {
+        lotRows.splice(lotRows.indexOf(r), 1); r.el.remove();
+        if (!lotRows.length) addLot(null);
+      });
+      lotRows.push(r); lotList.appendChild(r.el);
+      return r;
+    }
+    var stock = h('div', null, lotList,
+      h('button', { type: 'button', class: 'btn small', text: '+ Un autre dosage', onclick: function () { addLot(null); } }),
+      h('div', { class: 'chips quick-qty' }, h('span', { class: 'small muted', text: 'Boîte de :' }), [14, 28, 30, 56, 60, 90].map(function (n) {
+        return h('button', { type: 'button', class: 'chip', text: String(n), onclick: function () {
+          var empty = lotRows.filter(function (r) { return !r.qty.value.trim(); })[0] || lotRows[lotRows.length - 1];
+          empty.qty.value = String(n);
+        } });
+      })));
+    (initialLots.length ? initialLots : [null]).forEach(addLot);
     var note = h('textarea', { id: 'm-note', placeholder: 'Ex. à prendre avec un repas', 'aria-label': 'Notes', style: 'min-height:64px' });
     note.value = d.note;
 
@@ -4992,9 +5928,14 @@ window.SUIVI_IMG = {
         icon: art.get()
       };
       if (everyOn && !vals.every) { toast('Indique un nombre de 1 ou plus.'); return; }
-      var sv = num(stock.value);
-      if (stock.value.trim() === '') vals.stock = null;
-      else if (sv != null && sv !== initialStock) vals.stock = { count: sv, asOf: Date.now() };
+      var lots = lotRows.map(function (r) { return r.read(); }).filter(function (l) { return l.count != null; })
+        .map(function (l) { return { id: l.id, count: l.count, strength: l.strength || strength.get(), expiry: l.expiry }; });
+      var newKey = JSON.stringify(lots.filter(function (l) { return l.count > 0; }).map(function (l) { return [l.count, L.cleanStrength(l.strength), l.expiry || '']; }));
+      if (!lots.length) vals.stock = null;
+      else if (newKey !== initialKey || !item || !item.stock) {
+        var cl = L.cleanLots(lots.filter(function (l) { return l.count > 0 || lots.length === 1; }), strength.get());
+        vals.stock = { asOf: Date.now(), lots: cl, count: L.lotsTotal(cl) };
+      }
       if (editing) Object.assign(item, vals); else { vals.id = L.uid(); data.drugs.push(L.newDrug(vals)); }
       if (save()) toast(editing ? 'Traitement modifié.' : 'Traitement ajouté.');
       closeSheet(); render();
@@ -5010,9 +5951,7 @@ window.SUIVI_IMG = {
       field('Pour quelle(s) maladie(s) ? (facultatif)', diseaseBox),
       poso,
       everyBox,
-      field('Comprimés que j’ai (facultatif)', h('div', null, stock, h('div', { class: 'chips quick-qty' }, [14, 28, 30, 56, 60, 90].map(function (n) {
-        return h('button', { type: 'button', class: 'chip', text: String(n), onclick: function () { stock.value = String(n); } });
-      }))), 'Le stock diminue à chaque prise que tu valides avec « Fait » et à chaque prise « si besoin » que tu notes (nombre de comprimés pris). Une prise non validée n’est pas retirée. Corrige-le quand tu recomptes.'),
+      field('Comprimés que j’ai (facultatif)', stock, 'Une ligne par dosage (ex. 50 de 20 mg, 30 de 10 mg). Chaque prise est composée avec ce que tu as (100 mg = 2×50 mg), en utilisant d’abord les comprimés qui périment le plus tôt, puis les plus petits dosages. Le stock diminue à chaque prise validée avec « Fait » et à chaque prise « si besoin » notée. Un lot périmé n’est plus compté.'),
       field('Effets indésirables possibles (facultatif)', side.el, 'Utilisés pour repérer si un symptôme que tu notes pourrait venir de ce médicament.'),
       field('Notes (facultatif)', note),
       h('div', { class: 'actions' },
@@ -5154,6 +6093,7 @@ window.SUIVI_IMG = {
     go(b.getAttribute('data-tab'));
   });
 
+  document.getElementById('chat-search').addEventListener('click', openChatSearch);
   document.getElementById('chat-form').addEventListener('submit', function (e) { e.preventDefault(); submitChat(); });
   document.getElementById('chat-input').addEventListener('input', autoGrow);
   document.getElementById('chat-input').addEventListener('keydown', function (e) {
