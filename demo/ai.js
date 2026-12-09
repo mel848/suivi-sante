@@ -246,6 +246,14 @@
     var when = whenOf(tt, now);
     var dur = /depuis (ce matin|hier|une heure|\d+ ?(?:h|heures?|min|minutes?|jours?))/.exec(tt);
 
+    /* Diagnostic */
+    var dgm = /diagnostiqu\w* (?:une |un |de la |du |d'|l'|la |le )?([a-z\u00e0-\u00ff' -]{3,40}?)(?: par | le | hier| aujourd|[.,!]|$)/.exec(tt);
+    if (dgm) {
+      var dname = dgm[1].trim().replace(/^./, function (c) { return c.toUpperCase(); });
+      events.push({ type: 'diagnosis', name: dname, detail: /par (le |la )?(dr|docteur|médecin|medecin|neuro|rhumato)[^.,]*/.test(tt) ? tt.match(/par (le |la )?(dr|docteur|médecin|medecin|neuro|rhumato)[^.,]*/)[0] : null, when: when });
+      reply.push('Je te propose d’enregistrer ce diagnostic : ' + dname.toLowerCase() + ' sera ajoutée à tes maladies.');
+    }
+
     /* Passage à la pharmacie */
     if (/pharmacie/.test(tt)) {
       var q = /trimestr|3 mois|90 jours/.test(tt);

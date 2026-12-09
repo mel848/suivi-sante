@@ -9,8 +9,8 @@
   var HOUR = 3600 * 1000;
 
   /* Types d'entrées : clé interne -> nom du tableau dans les données */
-  var KINDS = ['symptom', 'medication', 'treatment', 'pharmacy', 'note'];
-  var ARRAY_OF = { symptom: 'symptoms', medication: 'meds', treatment: 'changes', pharmacy: 'pharmacy', note: 'notes' };
+  var KINDS = ['symptom', 'medication', 'treatment', 'diagnosis', 'pharmacy', 'note'];
+  var ARRAY_OF = { symptom: 'symptoms', medication: 'meds', treatment: 'changes', diagnosis: 'diagnoses', pharmacy: 'pharmacy', note: 'notes' };
   var DAYMS = 24 * 3600 * 1000;
 
   /* ---------- Utilitaires ---------- */
@@ -140,6 +140,13 @@
         }
       });
     });
+    (data.planned || []).forEach(function (it) {
+      if (KINDS.indexOf(it.kind) < 0) return;
+      var k = startOfDay(it.ts);
+      var e = map[k] || (map[k] = { counts: emptyCounts(), items: [] });
+      e.counts[it.kind]++;
+      e.items.push({ kind: it.kind, it: it, span: null, planned: true });
+    });
     Object.keys(map).forEach(function (k) {
       map[k].items.sort(function (a, b) { return a.it.ts - b.it.ts; });
     });
@@ -158,6 +165,27 @@
     return a < arr.length && arr[a] <= hi;
   }
 
+  /* ---------- Toutes les prises de médicaments, avec leur heure réelle ----------
+     - prises « si besoin » notées (data.meds) ;
+     - prises du traitement de fond validées avec « Fait » (data.taken) : chaque médicament prévu dans
+       cette prise ce jour-là, à l'heure où la prise a été validée (ou dite dans le chat, ex. 8 h 02).
+     [{ name, ts, daily }] */
+  function intakeEvents(data) {
+    var out = [];
+    (data.meds || []).forEach(function (m) { if (m && m.name && isFinite(m.ts)) out.push({ name: m.name, ts: m.ts, daily: false }); });
+    var all = (data.drugs || []).concat((data.oldDrugs || []).map(function (o) { return Object.assign({ archived: true }, o); }));
+    (data.taken || []).forEach(function (rec) {
+      if (!rec || !isFinite(rec.ts)) return;
+      all.forEach(function (d) {
+        if (d.archived && d.stoppedAt && rec.day > d.stoppedAt) return;
+        if (!d.steps || !d.slots) return;
+        var n = dosesOn(d, rec.day)[rec.slot] || 0;
+        if (n > 0) out.push({ name: d.name, ts: rec.ts, daily: true });
+      });
+    });
+    return out.sort(function (a, b) { return a.ts - b.ts; });
+  }
+
   /* ---------- Analyse « symptôme après prise » ---------- */
   /*
     Pour chaque médicament pris occasionnellement :
@@ -172,7 +200,9 @@
     var W = windowHours * HOUR;
     now = now || Date.now();
     var symptoms = data.symptoms || [];
-    var meds = data.meds || [];
+    var meds = intakeEvents(data);
+    var dailyKeys = {};
+    meds.forEach(function (m) { if (m.daily) dailyKeys[normName(m.name)] = true; });
 
     var symLabels = displayNames(symptoms);
     var medLabels = displayNames(meds);
@@ -258,6 +288,7 @@
       return {
         med: medLabels[mk],
         total: byMed[mk].length,
+        daily: !!dailyKeys[mk],
         analysed: intakes.length,
         pending: pending,
         first: times[0],
@@ -304,7 +335,7 @@
 
   /* ---------- Lecture des réponses de l'IA ---------- */
 
-  var TYPES = { symptom: 1, medication: 1, treatment: 1, pharmacy: 1, note: 1 };
+  var TYPES = { symptom: 1, medication: 1, treatment: 1, diagnosis: 1, pharmacy: 1, note: 1 };
 
   function extractJSON(raw) {
     var txt = String(raw == null ? '' : raw).trim();
@@ -318,7 +349,7 @@
     }
   }
 
-  function cleanEvents(list, now) {
+  function cleanEvents(list, now, allowFuture) {
     var out = [];
     (list || []).forEach(function (ev) {
       if (!ev || !TYPES[ev.type]) return;
@@ -328,8 +359,8 @@
       var ts = now;
       if (ev.when) {
         var t = Date.parse(ev.when);
-        /* on refuse une date invalide ou située dans le futur */
-        if (!isNaN(t) && t <= now + 5 * 60 * 1000) ts = t;
+        /* on refuse une date invalide, ou située dans le futur si les saisies à l'avance sont désactivées */
+        if (!isNaN(t) && (allowFuture ? t <= now + 400 * DAYMS : t <= now + 5 * 60 * 1000)) ts = t;
       }
       var inten = null;
       if (ev.type === 'symptom' && ev.intensity != null && ev.intensity !== '') {
@@ -372,14 +403,14 @@
   }
 
   /* Réponse du chat {reply, events} -> { reply, events }. Si l'IA répond en texte simple, on le garde tel quel. */
-  function parseChatResponse(raw, now) {
+  function parseChatResponse(raw, now, allowFuture) {
     now = now || Date.now();
     var txt = String(raw == null ? '' : raw).trim();
     if (!txt) return null;
     var obj = extractJSON(txt);
     if (obj === undefined || obj === null || typeof obj !== 'object') return { reply: txt, events: [] };
     var reply = typeof obj.reply === 'string' ? obj.reply.trim() : '';
-    var events = cleanEvents(Array.isArray(obj.events) ? obj.events : [], now);
+    var events = cleanEvents(Array.isArray(obj.events) ? obj.events : [], now, allowFuture);
     if (!reply && !events.length) return null;
     return { reply: reply, events: events };
   }
@@ -389,14 +420,16 @@
     known = known || {};
     return "Tu es l'assistant d'un carnet de suivi de santé personnel. Tu discutes en français, en tutoyant, avec chaleur et simplicité, avec une personne qui a plusieurs maladies chroniques.\n" +
       "Tu as deux rôles :\n" +
-      "1. Ranger dans le carnet ce qu'elle te raconte : symptômes, médicaments pris ponctuellement, changements de traitement de fond, notes diverses.\n" +
+      "1. Ranger dans le carnet ce qu'elle te raconte : symptômes, médicaments pris ponctuellement, changements de traitement de fond, diagnostics posés par un médecin, notes diverses.\n" +
       "2. Répondre à ses questions sur son carnet, en t'appuyant uniquement sur les données fournies plus bas. Si elles ne suffisent pas, dis-le sans rien inventer.\n\n" +
       "Réponds UNIQUEMENT avec un objet JSON : {\"reply\":\"...\",\"events\":[...]}\n" +
       "- \"reply\" : ta réponse à afficher dans le chat (1 à 3 phrases courtes, sans listes ni mise en forme).\n" +
       "- \"events\" : les entrées à proposer à l'enregistrement (liste vide si la personne pose une question ou discute simplement). Format de chaque entrée :\n" +
-      '  {"type":"symptom|medication|treatment|pharmacy|note","name":"...","intensity":0-10 ou null,"duration":"..." ou null,"dose":"..." ou null,"qty":nombre ou null,"detail":"..." ou null,"when":"YYYY-MM-DDTHH:MM" ou null,"until":"YYYY-MM-DD" ou null,"mode":"continuous|intermittent" ou null}\n' +
+      '  {"type":"symptom|medication|treatment|diagnosis|pharmacy|note","name":"...","intensity":0-10 ou null,"duration":"..." ou null,"dose":"..." ou null,"qty":nombre ou null,"detail":"..." ou null,"when":"YYYY-MM-DDTHH:MM" ou null,"until":"YYYY-MM-DD" ou null,"mode":"continuous|intermittent" ou null}\n' +
       '  • symptom : symptôme ou douleur ressentie. "name" court (ex. "Maux de tête"). "intensity" sur 10 seulement si elle est donnée. "duration" si elle est dite (ex. "2 h", "toute la matinée"). "detail" pour une précision utile.\n' +
-      '  • medication : médicament pris ponctuellement (en plus du traitement de fond). "dose" si dite (ex. "1 g", "2 comprimés"). "qty" = nombre de comprimés, gélules ou sachets pris (ex. 2) si le nombre est dit, sinon null. "detail" pour la raison de la prise si elle est dite.\n' +
+      '  • medication : médicament pris. Ponctuellement (en plus du traitement de fond) OU un médicament du traitement de fond quand la personne dit l\'avoir pris : mets alors une entrée medication par médicament, avec l\'heure dite dans "when" (l\'appli validera la prise prévue à cette heure-là). "dose" si dite (ex. "1 g", "2 comprimés"). "qty" = nombre de comprimés, gélules ou sachets pris (ex. 2) si le nombre est dit, sinon null. "detail" pour la raison de la prise si elle est dite.\n' +
+      '  • diagnosis : une maladie diagnostiquée par un médecin (ex. « on m\'a diagnostiqué une fibromyalgie »). "name" = le nom de la maladie, "detail" = qui l\'a posé ou les précisions si dites, "when" = la date du diagnostic si dite. Elle s\'ajoute toute seule à la liste des maladies.\n' +
+      '  Une entrée peut être PRÉVUE dans le futur (rendez-vous, prise ou passage à la pharmacie à venir…) : mets alors la date et l\'heure futures dans "when". L\'appli la rappellera le moment venu pour la confirmer.\n' +
       '  • treatment : CHANGEMENT du traitement de fond (début, arrêt, nouvelle dose, changement de molécule). "name" = médicament, "detail" = ce qui change (ex. "de 10 mg à 20 mg", "arrêt").\n' +
       '  • pharmacy : passage à la pharmacie pour renouveler ou récupérer le traitement. "name" = "Passage à la pharmacie", "detail" = "hebdomadaire", "mensuelle" ou "trimestrielle" si la personne le précise.\n' +
       '  • note : toute autre information utile au suivi (sommeil, stress, repas, activité, rendez-vous médical). "name" = titre très court, "detail" = le texte.\n' +
@@ -455,6 +488,9 @@
     add('changement de traitement de fond', data.changes, function (x) {
       return x.name + ' : ' + (x.how ? x.how + ' ' : '') + (x.detail || '');
     });
+    add('diagnostic', data.diagnoses, function (x) {
+      return x.name + (x.note ? ' - ' + x.note : '');
+    });
     add('passage à la pharmacie', data.pharmacy, function (x) {
       return (RX[x.rx] || RX.monthly).label + (x.note ? ' - ' + x.note : '');
     });
@@ -485,6 +521,8 @@
   function fmtDay(ts) {
     return new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   }
+
+  function fmtTime(ts) { var d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
   function fmtNum(n) {
     if (n == null || !isFinite(n)) return '';
@@ -653,6 +691,38 @@
     data.taken = data.taken.filter(function (x) { return x.day >= cut; });
     return rec;
   }
+  /* Médicaments dits « pris » dans le chat : s'ils couvrent toute une prise prévue du traitement de fond,
+     cette prise est validée à l'heure dite (au lieu d'être notée comme une prise « si besoin »).
+     events = [{ name, ts }] ; renvoie { slots: [{ slot, day, ts, names }], rest: [index des events non utilisés] } */
+  function dailyFromReported(data, events) {
+    var bySlot = {};
+    events.forEach(function (e, i) {
+      var d = looseMatchDrug(data, e.name);
+      if (!d) return;
+      var day = startOfDay(e.ts), best = null;
+      SLOT_KEYS.forEach(function (k) {
+        var cfg = (data.slots || {})[k];
+        if (!cfg || !(dosesOn(d, day)[k] > 0) || takenOn(data, k, day)) return;
+        var gap = Math.abs(atTime(day, cfg.time) - e.ts);
+        if (gap <= 6 * HOUR && (!best || gap < best.gap)) best = { k: k, gap: gap };
+      });
+      if (!best) return;
+      var key = best.k + '|' + day;
+      var g = bySlot[key] || (bySlot[key] = { slot: best.k, day: day, ts: e.ts, ids: {}, idx: [], names: [] });
+      g.ids[d.id] = true; g.idx.push(i); g.names.push(d.name);
+      if (e.ts < g.ts) g.ts = e.ts;
+    });
+    var used = {}, slots = [];
+    Object.keys(bySlot).forEach(function (key) {
+      var g = bySlot[key];
+      var need = slotDrugs(data, g.slot, g.day).map(function (x) { return x.drug.id; });
+      if (!need.length || !need.every(function (id) { return g.ids[id]; })) return;
+      g.idx.forEach(function (i) { used[i] = true; });
+      slots.push({ slot: g.slot, day: g.day, ts: g.ts, names: g.names });
+    });
+    return { slots: slots, rest: events.map(function (e, i) { return i; }).filter(function (i) { return !used[i]; }) };
+  }
+
   function unmarkTaken(data, slot, dayTs) {
     var day = startOfDay(dayTs);
     data.taken = (data.taken || []).filter(function (x) { return !(x.slot === slot && x.day === day); });
@@ -704,6 +774,21 @@
     var list = (data && data.drugs) || [], i;
     for (i = 0; i < list.length; i++) if (normName(list[i].name) === k) return list[i];
     for (i = 0; i < list.length; i++) { var dn = normName(list[i].name); if (dn.length >= 4 && k.indexOf(dn + ' ') === 0) return list[i]; }
+    return null;
+  }
+
+  /* Correspondance plus souple pour ce qui est dit dans le chat : « L thyroxine » = « L-thyroxin », « levothyrox » ≠ « l-thyroxin » */
+  function looseMatchDrug(data, name) {
+    var d = matchDrug(data, name);
+    if (d) return d;
+    var k = normName(name).replace(/[^a-z0-9]/g, '');
+    if (k.length < 4) return null;
+    var list = (data && data.drugs) || [];
+    for (var i = 0; i < list.length; i++) {
+      var dn = normName(list[i].name).replace(/[^a-z0-9]/g, '');
+      if (dn.length < 4) continue;
+      if (dn === k || (Math.abs(dn.length - k.length) <= 2 && (dn.indexOf(k) === 0 || k.indexOf(dn) === 0))) return list[i];
+    }
     return null;
   }
 
@@ -1114,6 +1199,16 @@
         });
       });
     }
+    /* Saisies prévues à l'avance : rappel le moment venu, avec « Fait », « Rappel » et « Annuler » */
+    var st = data.settings || {};
+    if (st.confirmPlanned !== false && st.futureEntries !== false) {
+      (data.planned || []).forEach(function (it) {
+        if (!(it.ts > now) || it.ts > now + 60 * DAYMS) return;
+        var n = plannedNotice(it);
+        n.ts = it.ts;
+        out.push(n);
+      });
+    }
     /* Médicaments périmés : une seule notification par jour qui regroupe tout ce qui est à jeter,
        avec « Fait » (jetés : retirés du stock) et « Rappel demain ». */
     if (ps.expiry !== false) {
@@ -1129,6 +1224,24 @@
       });
     }
     return out.sort(function (a, b) { return a.ts - b.ts; });
+  }
+
+  /* ---------- Saisies prévues à l'avance (data.planned, avec leur type dans .kind) ----------
+     Elles ne comptent nulle part (stock, analyse, maladies…) tant qu'elles ne sont pas confirmées avec « Fait ». */
+  var PLAN_LABEL = { symptom: 'Symptôme prévu', medication: 'Médicament à prendre', treatment: 'Changement de traitement prévu', diagnosis: 'Diagnostic prévu', pharmacy: 'Passage à la pharmacie prévu', note: 'Prévu' };
+  function plannedNotice(it) {
+    var body = it.name + (it.kind === 'medication' && it.dose ? ' ' + it.dose : '') +
+      (it.kind === 'treatment' && (it.how || it.detail) ? ' : ' + [it.how, it.detail].filter(Boolean).join(', ') : '') +
+      (it.kind === 'note' && it.text ? ' : ' + it.text : '') + (it.note ? ' (' + it.note + ')' : '');
+    var title = PLAN_LABEL[it.kind] || 'Rappel';
+    return {
+      kind: 'planned', title: title, body: body, mode: 'sound', sound: 'doux', repeat: 0, repeats: [], sticky: true,
+      extra: { kind: 'planned', id: it.id, key: 'plan:' + it.id, title: title, body: body, sticky: true }
+    };
+  }
+  /* Saisies prévues dont l'heure est passée, pas encore confirmées */
+  function plannedDue(data, now) {
+    return (data.planned || []).filter(function (x) { return x.ts <= now; }).sort(function (a, b) { return a.ts - b.ts; });
   }
 
   /* Comprimés périmés à jeter : on regarde le stock RÉEL du moment (pas de prévision).
@@ -1282,7 +1395,7 @@
     Pistes pour un symptôme : maladies dont il fait partie, traitements de fond et médicaments occasionnels
     dont il est un effet indésirable connu ou observé après les prises. analysis = résultat de analyze() (facultatif).
   */
-  function causesFor(data, symptom, now, analysis) {
+  function causesFor(data, symptom, now, analysis, windowHours) {
     now = now || Date.now();
     var items = [];
 
@@ -1296,18 +1409,22 @@
     (data.drugs || []).forEach(function (d) {
       if (!hasSymptom(d.sideEffects, symptom)) return;
       var ch = recentChange(data, d.name, now);
-      items.push({ kind: 'drug', label: d.name + (d.strength ? ' ' + d.strength : ''), score: ch ? 3 : 1,
+      items.push({ kind: 'drug', name: d.name, label: d.name + (d.strength ? ' ' + d.strength : ''), score: ch ? 3 : 1,
         why: 'Effet indésirable connu' + (d.action ? ' (' + d.action.toLowerCase() + ')' : '') + '.' +
           (ch ? ' Traitement modifié le ' + fmtDay(ch.ts) + ' : à surveiller de près.' : '') });
     });
 
+    /* médicaments pris (traitement de fond ou « si besoin ») : effet connu ou signal dans ton carnet */
+    var drugKey = {};
+    items.forEach(function (it, i) { if (it.kind === 'drug') drugKey[normName(it.name || it.label)] = i; });
     var seen = {};
-    (data.meds || []).forEach(function (m) {
+    var events = intakeEvents(data);
+    events.forEach(function (m) {
       var k = normName(m.name);
       if (!k || seen[k]) return;
       seen[k] = true;
       var info = findInfo(data, m.name);
-      var known = info && hasSymptom(info.sideEffects, symptom);
+      var known = info && hasSymptom(info.sideEffects, symptom) && !(k in drugKey);
       var stat = null;
       if (analysis) {
         analysis.forEach(function (r) {
@@ -1324,8 +1441,45 @@
       if (known) why.push('Effet indésirable connu' + (info.action ? ' (' + info.action.toLowerCase() + ')' : '') + '.');
       if (stat) why.push('Apparu après ' + stat.row.newAfter + ' prise(s) sur ' + stat.row.eligible + ' dans ton carnet' +
         (stat.row.baseline != null ? ' (en temps normal : ' + Math.round(stat.row.baseline * 100) + ' %)' : '') + '.');
-      items.push({ kind: 'occasional', label: m.name, score: (known ? 1 : 0) + (stat ? (stat.level === 'high' ? 3 : 2) : 0), why: why.join(' ') });
+      var sc = (known ? 1 : 0) + (stat ? (stat.level === 'high' ? 3 : 2) : 0);
+      if (k in drugKey) { var it = items[drugKey[k]]; it.why += ' ' + why.join(' '); it.score += sc; return; }
+      drugKey[k] = items.length;
+      items.push({ kind: m.daily ? 'drug' : 'occasional', name: m.name, label: m.name, score: sc, why: why.join(' ') });
     });
+
+    /* pris dans les W heures AVANT ce symptôme : piste possible, même sans effet connu */
+    var W = (windowHours || 6) * HOUR;
+    var occ = (data.symptoms || []).filter(function (x) { return sameSymptom(x.name, symptom); }).map(function (x) { return x.ts; }).sort(function (a, b) { return a - b; });
+    if (occ.length) {
+      var before = {};
+      occ.forEach(function (st) {
+        var took = {};
+        events.forEach(function (m) {
+          if (m.ts > st || m.ts < st - W) return;
+          var k = normName(m.name);
+          if (!took[k] || m.ts > took[k].ts) took[k] = m;
+        });
+        Object.keys(took).forEach(function (k) {
+          var b = before[k] || (before[k] = { n: 0, m: took[k], st: st });
+          b.n++;
+          if (st >= b.st) { b.m = took[k]; b.st = st; }
+        });
+      });
+      Object.keys(before).forEach(function (k) {
+        var b = before[k];
+        var txt = 'Pris dans les ' + (windowHours || 6) + ' h avant ' + (occ.length === 1 ? 'ce symptôme' : b.n + ' fois sur ' + occ.length + ' où tu l’as noté') +
+          ' (dernière fois : pris le ' + fmtDay(b.m.ts) + ' à ' + fmtTime(b.m.ts) + ', symptôme à ' + fmtTime(b.st) + ').';
+        var sc = 0.5 + (occ.length > 1 ? b.n / occ.length : 0);
+        if (k in drugKey) { var it = items[drugKey[k]]; it.why += ' ' + txt; it.score += sc; return; }
+        drugKey[k] = items.length;
+        items.push({ kind: b.m.daily ? 'drug' : 'occasional', name: b.m.name, label: labelFor(b.m.name), score: sc, why: txt });
+      });
+    }
+
+    function labelFor(name) {
+      var d = matchDrug(data, name);
+      return d ? d.name + (d.strength ? ' ' + d.strength : '') : name;
+    }
 
     items.sort(function (a, b) { return b.score - a.score; });
     return items.map(function (x) { return { kind: x.kind, label: x.label, why: x.why }; });
@@ -1354,7 +1508,7 @@
       var counts = {};
       e.names.forEach(function (s) { counts[s.name] = (counts[s.name] || 0) + 1; });
       label = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0];
-      var items = causesFor(data, label, now, analysis);
+      var items = causesFor(data, label, now, analysis, windowHours || 6);
       var old = data.causes[k];
       var entry = { symptom: label, count: e.count, last: e.last, items: items, at: now };
       if (old && old.aiNote) entry.aiNote = old.aiNote;
@@ -1547,14 +1701,105 @@
     drug.steps = keep;
   }
 
+  /* ---------- Diagnostics : synchronisés dans les deux sens avec la date de diagnostic des maladies ----------
+     Une saisie « Diagnostic » du calendrier est reliée à sa maladie (diseaseId).
+     - saisie créée ou modifiée -> la maladie est créée si besoin, sa date de diagnostic = date de la saisie ;
+     - date renseignée ou changée dans la maladie -> la saisie du calendrier est créée ou déplacée ;
+     - date effacée dans la maladie -> la saisie disparaît du calendrier ; saisie supprimée -> la date est effacée. */
+  function diseaseOf(data, dg) {
+    var list = data.diseases || [], found = null;
+    if (dg.diseaseId) list.forEach(function (d) { if (!found && d.id === dg.diseaseId) found = d; });
+    if (!found) list.forEach(function (d) { if (!found && normName(d.name) === normName(dg.name)) found = d; });
+    return found;
+  }
+  function linkedEntries(data, dis) {
+    return (data.diagnoses || []).filter(function (x) {
+      return x.diseaseId ? x.diseaseId === dis.id : normName(x.name) === normName(dis.name);
+    });
+  }
+
+  /* Renvoie { action: 'added' | 'dated' | 'none', disease } */
+  function applyDiagnosis(data, dg) {
+    var name = String(dg && dg.name || '').trim();
+    if (!name) return { action: 'none' };
+    data.diseases = data.diseases || [];
+    var found = diseaseOf(data, dg);
+    var day = ymd(dg.ts || Date.now());
+    if (found) {
+      dg.diseaseId = found.id;
+      var other = (data.diseases || []).some(function (d) { return d !== found && normName(d.name) === normName(name); });
+      if (normName(found.name) !== normName(name) && !other) found.name = name;
+      if (found.diagnosed !== day) { found.diagnosed = day; return { action: 'dated', disease: found }; }
+      return { action: 'none', disease: found };
+    }
+    var dis = { id: uid(), name: name, diagnosed: day, symptoms: [], note: '' };
+    data.diseases.push(dis);
+    dg.diseaseId = dis.id;
+    return { action: 'added', disease: dis };
+  }
+
+  /* Maladie enregistrée -> calendrier. Renvoie 'added' | 'moved' | 'removed' | 'none' */
+  function diseaseToCalendar(data, dis, now) {
+    now = now || Date.now();
+    data.diagnoses = data.diagnoses || [];
+    var linked = linkedEntries(data, dis);
+    var day = dis.diagnosed ? parseYmd(dis.diagnosed) : null;
+    if (day == null) {
+      if (!linked.length) return 'none';
+      data.diagnoses = data.diagnoses.filter(function (x) { return linked.indexOf(x) < 0; });
+      return 'removed';
+    }
+    var ts = Math.min(atTime(day, '12:00'), Math.max(day, now));
+    if (!linked.length) {
+      data.diagnoses.push({ id: uid(), name: dis.name, ts: ts, note: '', diseaseId: dis.id });
+      return 'added';
+    }
+    var e = linked[0], changed = false;
+    if (e.diseaseId !== dis.id) { e.diseaseId = dis.id; changed = true; }
+    if (e.name !== dis.name) { e.name = dis.name; changed = true; }
+    if (startOfDay(e.ts) !== day) { e.ts = ts; return 'moved'; }
+    return changed ? 'moved' : 'none';
+  }
+
+  /* Saisie « Diagnostic » supprimée -> la date de la maladie est effacée */
+  function diagnosisRemoved(data, dg) {
+    var dis = diseaseOf(data, dg);
+    if (!dis || linkedEntries(data, dis).length) return null;
+    if (dis.diagnosed === ymd(dg.ts)) { dis.diagnosed = ''; return dis; }
+    return null;
+  }
+
+  /* Maladie supprimée -> ses saisies « Diagnostic » aussi */
+  function diseaseRemoved(data, dis) {
+    var linked = linkedEntries(data, dis);
+    data.diagnoses = (data.diagnoses || []).filter(function (x) { return linked.indexOf(x) < 0; });
+    return linked.length;
+  }
+
+  /* Au démarrage et après un import : met les deux côtés d'accord (la date de la maladie fait foi) */
+  function syncDiagnoses(data, now) {
+    var changed = false;
+    data.diagnoses = data.diagnoses || [];
+    data.diagnoses.forEach(function (e) {
+      if (!diseaseOf(data, e)) { applyDiagnosis(data, e); changed = true; }
+      else if (!e.diseaseId) { e.diseaseId = diseaseOf(data, e).id; changed = true; }
+    });
+    (data.diseases || []).forEach(function (d) {
+      var linked = linkedEntries(data, d);
+      if (!d.diagnosed && linked.length) { d.diagnosed = ymd(linked[0].ts); changed = true; return; }
+      if (diseaseToCalendar(data, d, now) !== 'none') changed = true;
+    });
+    return changed;
+  }
+
   /* ---------- Sauvegarde / import ---------- */
 
   function emptyData() {
     return {
-      symptoms: [], meds: [], changes: [], pharmacy: [], notes: [], taken: [],
+      symptoms: [], meds: [], changes: [], diagnoses: [], pharmacy: [], notes: [], taken: [], planned: [],
       diseases: [], drugs: [], oldDrugs: [], medInfo: {}, causes: {},
       slots: defaultSlots(), pharmacySettings: defaultPharmacySettings(),
-      settings: { windowHours: 6, model: 'gemini-3.5-flash-lite' }
+      settings: { windowHours: 6, model: 'gemini-3.5-flash-lite', futureEntries: true, confirmPlanned: true }
     };
   }
 
@@ -1594,7 +1839,7 @@
   function normalizeImported(obj) {
     if (!obj || typeof obj !== 'object') return null;
     var d = emptyData();
-    ['symptoms', 'meds', 'changes', 'pharmacy', 'notes'].forEach(function (k) {
+    ['symptoms', 'meds', 'changes', 'diagnoses', 'pharmacy', 'notes'].forEach(function (k) {
       if (!Array.isArray(obj[k])) return;
       d[k] = obj[k].filter(function (x) {
         return x && typeof x.ts === 'number' && isFinite(x.ts) && String(x.name || '').trim();
@@ -1654,6 +1899,9 @@
     }
     if (obj.causes && typeof obj.causes === 'object') d.causes = obj.causes;
     if (isFinite(Number(obj.expiryMute)) && obj.expiryMute) d.expiryMute = Number(obj.expiryMute);
+    if (Array.isArray(obj.planned)) d.planned = obj.planned.filter(function (x) {
+      return x && KINDS.indexOf(x.kind) >= 0 && typeof x.ts === 'number' && isFinite(x.ts) && String(x.name || '').trim();
+    }).map(function (x) { var y = copyObj(x); y.id = y.id || uid(); return y; });
     return d;
   }
 
@@ -1691,6 +1939,17 @@
 
   return {
     archiveDrug: archiveDrug,
+    plannedNotice: plannedNotice,
+    plannedDue: plannedDue,
+    PLAN_LABEL: PLAN_LABEL,
+    applyDiagnosis: applyDiagnosis,
+    diseaseToCalendar: diseaseToCalendar,
+    diagnosisRemoved: diagnosisRemoved,
+    diseaseRemoved: diseaseRemoved,
+    syncDiagnoses: syncDiagnoses,
+    dailyFromReported: dailyFromReported,
+    intakeEvents: intakeEvents,
+    fmtTime: fmtTime,
     expiryBanner: expiryBanner,
     discardLots: discardLots,
     lateSlots: lateSlots,

@@ -88,6 +88,10 @@
 
   /* Notes, changements de traitement, pharmacie */
   D.notes.push({ id: nid('n'), name: 'Mauvaise nuit', ts: at(33, 7, 40), text: 'Réveillé trois fois.' });
+  D.planned = [
+    { id: nid('p'), kind: 'note', name: 'Rendez-vous rhumatologue', ts: Date.now() + 2 * 86400000, text: 'Apporter les dernières prises de sang.' },
+    { id: nid('p'), kind: 'pharmacy', name: 'Passage à la pharmacie', ts: Date.now() - 40 * 60000, rx: 'monthly', items: [], note: '' }
+  ];
   D.notes.push({ id: nid('n'), name: 'Rendez-vous médecin', ts: at(14, 16, 0), text: 'Début de la sertraline à petite dose.' });
   D.notes.push({ id: nid('n'), name: 'Stress au travail', ts: at(9, 18, 0), text: 'Semaine chargée.' });
   D.changes.push({ id: nid('c'), name: 'Ésoméprazole', ts: at(40, 9, 0), how: 'Début', detail: '20 mg le matin' });
@@ -112,7 +116,7 @@
   window.SuiviNotif = {
     show: function (n, play) {
       var el = document.getElementById('demo-notif');
-      el.querySelector('.t').textContent = n.kind === 'expiry' ? '🗑️ ' + String(n.title).toUpperCase() : n.title;
+      el.querySelector('.t').textContent = n.kind === 'expiry' ? '🗑️ ' + String(n.title).toUpperCase() : n.kind === 'planned' ? '📅 ' + String(n.title).toUpperCase() : n.title;
       el.querySelector('.b').textContent = n.kind === 'expiry' ? n.body.split(' · ').map(function (p) { return '• ' + p; }).join('\n') + '\n\nÀ rapporter à la pharmacie. Appuie sur « Fait » une fois jetés, ou sur « Rappel demain ».' : n.body;
       el.querySelector('.m').textContent = n.mode === 'sound' ? '🔔 avec son' : '🔕 silencieux';
       el.classList.add('show');
@@ -120,8 +124,8 @@
       window.__nt = setTimeout(function () { el.classList.remove('show'); }, 5000);
       var act = el.querySelector('.acts');
       act.textContent = '';
-      if ((n.kind === 'slot' || n.kind === 'expiry') && n.extra) {
-        (n.kind === 'expiry' ? [['fait', 'Fait'], ['demain', 'Rappel demain']] : [['fait', 'Fait'], ['reporter', 'Reporter']]).forEach(function (a) {
+      if ((n.kind === 'slot' || n.kind === 'expiry' || n.kind === 'planned') && n.extra) {
+        (n.kind === 'expiry' ? [['fait', 'Fait'], ['demain', 'Rappel demain']] : n.kind === 'planned' ? [['fait', 'Fait'], ['rappel', 'Rappel'], ['annuler', 'Annuler']] : [['fait', 'Fait'], ['reporter', 'Reporter']]).forEach(function (a) {
           var b = document.createElement('button'); b.type = 'button'; b.textContent = a[1]; b.setAttribute('data-act', a[0]);
           b.addEventListener('click', function () { el.classList.remove('show'); clearTimeout(window.__nt); window.__suiviNotifAction(a[0], n.extra); });
           act.appendChild(b);

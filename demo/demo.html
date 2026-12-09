@@ -989,6 +989,29 @@ input[type="search"] { width: 100%; box-sizing: border-box; padding: 12px 14px; 
 @media (prefers-reduced-motion: reduce) { .ab-title::before { animation: none; } }
 @media (prefers-color-scheme: light) { :root:not([data-ambiance="nuit"]) .ab-title { color: #b0123a; } :root:not([data-ambiance="nuit"]) .ab-btn.main { color: #7a0a26; } }
 
+/* ================= Diagnostic (rose) ================= */
+:root { --dia: #d63d93; --dia-soft: #fbe2f0; --dia-ink: #a3226d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dia: #ff7ac8; --dia-soft: #3d1733; --dia-ink: #ff9fd6; } }
+:root[data-theme="dark"] { --dia: #ff7ac8; --dia-soft: #3d1733; --dia-ink: #ff9fd6; }
+:root[data-ambiance="nuit"] { --dia: #ffa3e4; --dia-soft: #3e1640; --dia-ink: #ffc2ee; }
+.dot.diagnosis { background: var(--dia); }
+.badge.diagnosis { background: var(--dia-soft); color: var(--dia-ink); }
+.entry .bar-kind.diagnosis { background: var(--dia); }
+.cal-dots i.diagnosis { background: var(--dia); }
+.ico.kind.diagnosis { background: var(--dia-soft); color: var(--dia-ink); }
+.cal-cell.k-diagnosis { background: color-mix(in srgb, var(--dia) 20%, var(--card)); }
+.legend .ico.glyph.diagnosis { background: var(--dia-soft); color: var(--dia-ink); }
+.chip .ico.glyph.diagnosis { background: var(--dia-soft); color: var(--dia-ink); }
+[data-ambiance="nuit"] .cal-dots i.diagnosis { color: var(--dia); }
+[data-ambiance="nuit"] .cal-cell.k-diagnosis { background: color-mix(in srgb, var(--dia) 16%, #080d2a); border-color: color-mix(in srgb, var(--dia) 40%, transparent); }
+
+/* Saisies prévues à l'avance */
+.entry.planned { border-style: dashed; opacity: .9; }
+.entry.planned .kind { color: var(--accent); }
+.badge.planned { margin-left: 6px; background: var(--accent-soft-0, rgba(109,125,255,.2)); color: var(--accent); }
+.plan-actions { margin-top: 12px; }
+.plan-actions .btn { flex: 1; }
+
 /* Habillage de la démo uniquement (colonne de téléphone, bandeau, notification simulée) */
 :root { --col: 430px; --outer: #e4e4e8; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --outer: #0a0a0a; } }
@@ -1074,8 +1097,8 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
   var HOUR = 3600 * 1000;
 
   /* Types d'entrées : clé interne -> nom du tableau dans les données */
-  var KINDS = ['symptom', 'medication', 'treatment', 'pharmacy', 'note'];
-  var ARRAY_OF = { symptom: 'symptoms', medication: 'meds', treatment: 'changes', pharmacy: 'pharmacy', note: 'notes' };
+  var KINDS = ['symptom', 'medication', 'treatment', 'diagnosis', 'pharmacy', 'note'];
+  var ARRAY_OF = { symptom: 'symptoms', medication: 'meds', treatment: 'changes', diagnosis: 'diagnoses', pharmacy: 'pharmacy', note: 'notes' };
   var DAYMS = 24 * 3600 * 1000;
 
   /* ---------- Utilitaires ---------- */
@@ -1205,6 +1228,13 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
         }
       });
     });
+    (data.planned || []).forEach(function (it) {
+      if (KINDS.indexOf(it.kind) < 0) return;
+      var k = startOfDay(it.ts);
+      var e = map[k] || (map[k] = { counts: emptyCounts(), items: [] });
+      e.counts[it.kind]++;
+      e.items.push({ kind: it.kind, it: it, span: null, planned: true });
+    });
     Object.keys(map).forEach(function (k) {
       map[k].items.sort(function (a, b) { return a.it.ts - b.it.ts; });
     });
@@ -1223,6 +1253,27 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     return a < arr.length && arr[a] <= hi;
   }
 
+  /* ---------- Toutes les prises de médicaments, avec leur heure réelle ----------
+     - prises « si besoin » notées (data.meds) ;
+     - prises du traitement de fond validées avec « Fait » (data.taken) : chaque médicament prévu dans
+       cette prise ce jour-là, à l'heure où la prise a été validée (ou dite dans le chat, ex. 8 h 02).
+     [{ name, ts, daily }] */
+  function intakeEvents(data) {
+    var out = [];
+    (data.meds || []).forEach(function (m) { if (m && m.name && isFinite(m.ts)) out.push({ name: m.name, ts: m.ts, daily: false }); });
+    var all = (data.drugs || []).concat((data.oldDrugs || []).map(function (o) { return Object.assign({ archived: true }, o); }));
+    (data.taken || []).forEach(function (rec) {
+      if (!rec || !isFinite(rec.ts)) return;
+      all.forEach(function (d) {
+        if (d.archived && d.stoppedAt && rec.day > d.stoppedAt) return;
+        if (!d.steps || !d.slots) return;
+        var n = dosesOn(d, rec.day)[rec.slot] || 0;
+        if (n > 0) out.push({ name: d.name, ts: rec.ts, daily: true });
+      });
+    });
+    return out.sort(function (a, b) { return a.ts - b.ts; });
+  }
+
   /* ---------- Analyse « symptôme après prise » ---------- */
   /*
     Pour chaque médicament pris occasionnellement :
@@ -1237,7 +1288,9 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     var W = windowHours * HOUR;
     now = now || Date.now();
     var symptoms = data.symptoms || [];
-    var meds = data.meds || [];
+    var meds = intakeEvents(data);
+    var dailyKeys = {};
+    meds.forEach(function (m) { if (m.daily) dailyKeys[normName(m.name)] = true; });
 
     var symLabels = displayNames(symptoms);
     var medLabels = displayNames(meds);
@@ -1323,6 +1376,7 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
       return {
         med: medLabels[mk],
         total: byMed[mk].length,
+        daily: !!dailyKeys[mk],
         analysed: intakes.length,
         pending: pending,
         first: times[0],
@@ -1369,7 +1423,7 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
 
   /* ---------- Lecture des réponses de l'IA ---------- */
 
-  var TYPES = { symptom: 1, medication: 1, treatment: 1, pharmacy: 1, note: 1 };
+  var TYPES = { symptom: 1, medication: 1, treatment: 1, diagnosis: 1, pharmacy: 1, note: 1 };
 
   function extractJSON(raw) {
     var txt = String(raw == null ? '' : raw).trim();
@@ -1383,7 +1437,7 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     }
   }
 
-  function cleanEvents(list, now) {
+  function cleanEvents(list, now, allowFuture) {
     var out = [];
     (list || []).forEach(function (ev) {
       if (!ev || !TYPES[ev.type]) return;
@@ -1393,8 +1447,8 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
       var ts = now;
       if (ev.when) {
         var t = Date.parse(ev.when);
-        /* on refuse une date invalide ou située dans le futur */
-        if (!isNaN(t) && t <= now + 5 * 60 * 1000) ts = t;
+        /* on refuse une date invalide, ou située dans le futur si les saisies à l'avance sont désactivées */
+        if (!isNaN(t) && (allowFuture ? t <= now + 400 * DAYMS : t <= now + 5 * 60 * 1000)) ts = t;
       }
       var inten = null;
       if (ev.type === 'symptom' && ev.intensity != null && ev.intensity !== '') {
@@ -1437,14 +1491,14 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
   }
 
   /* Réponse du chat {reply, events} -> { reply, events }. Si l'IA répond en texte simple, on le garde tel quel. */
-  function parseChatResponse(raw, now) {
+  function parseChatResponse(raw, now, allowFuture) {
     now = now || Date.now();
     var txt = String(raw == null ? '' : raw).trim();
     if (!txt) return null;
     var obj = extractJSON(txt);
     if (obj === undefined || obj === null || typeof obj !== 'object') return { reply: txt, events: [] };
     var reply = typeof obj.reply === 'string' ? obj.reply.trim() : '';
-    var events = cleanEvents(Array.isArray(obj.events) ? obj.events : [], now);
+    var events = cleanEvents(Array.isArray(obj.events) ? obj.events : [], now, allowFuture);
     if (!reply && !events.length) return null;
     return { reply: reply, events: events };
   }
@@ -1454,14 +1508,16 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     known = known || {};
     return "Tu es l'assistant d'un carnet de suivi de santé personnel. Tu discutes en français, en tutoyant, avec chaleur et simplicité, avec une personne qui a plusieurs maladies chroniques.\n" +
       "Tu as deux rôles :\n" +
-      "1. Ranger dans le carnet ce qu'elle te raconte : symptômes, médicaments pris ponctuellement, changements de traitement de fond, notes diverses.\n" +
+      "1. Ranger dans le carnet ce qu'elle te raconte : symptômes, médicaments pris ponctuellement, changements de traitement de fond, diagnostics posés par un médecin, notes diverses.\n" +
       "2. Répondre à ses questions sur son carnet, en t'appuyant uniquement sur les données fournies plus bas. Si elles ne suffisent pas, dis-le sans rien inventer.\n\n" +
       "Réponds UNIQUEMENT avec un objet JSON : {\"reply\":\"...\",\"events\":[...]}\n" +
       "- \"reply\" : ta réponse à afficher dans le chat (1 à 3 phrases courtes, sans listes ni mise en forme).\n" +
       "- \"events\" : les entrées à proposer à l'enregistrement (liste vide si la personne pose une question ou discute simplement). Format de chaque entrée :\n" +
-      '  {"type":"symptom|medication|treatment|pharmacy|note","name":"...","intensity":0-10 ou null,"duration":"..." ou null,"dose":"..." ou null,"qty":nombre ou null,"detail":"..." ou null,"when":"YYYY-MM-DDTHH:MM" ou null,"until":"YYYY-MM-DD" ou null,"mode":"continuous|intermittent" ou null}\n' +
+      '  {"type":"symptom|medication|treatment|diagnosis|pharmacy|note","name":"...","intensity":0-10 ou null,"duration":"..." ou null,"dose":"..." ou null,"qty":nombre ou null,"detail":"..." ou null,"when":"YYYY-MM-DDTHH:MM" ou null,"until":"YYYY-MM-DD" ou null,"mode":"continuous|intermittent" ou null}\n' +
       '  • symptom : symptôme ou douleur ressentie. "name" court (ex. "Maux de tête"). "intensity" sur 10 seulement si elle est donnée. "duration" si elle est dite (ex. "2 h", "toute la matinée"). "detail" pour une précision utile.\n' +
-      '  • medication : médicament pris ponctuellement (en plus du traitement de fond). "dose" si dite (ex. "1 g", "2 comprimés"). "qty" = nombre de comprimés, gélules ou sachets pris (ex. 2) si le nombre est dit, sinon null. "detail" pour la raison de la prise si elle est dite.\n' +
+      '  • medication : médicament pris. Ponctuellement (en plus du traitement de fond) OU un médicament du traitement de fond quand la personne dit l\'avoir pris : mets alors une entrée medication par médicament, avec l\'heure dite dans "when" (l\'appli validera la prise prévue à cette heure-là). "dose" si dite (ex. "1 g", "2 comprimés"). "qty" = nombre de comprimés, gélules ou sachets pris (ex. 2) si le nombre est dit, sinon null. "detail" pour la raison de la prise si elle est dite.\n' +
+      '  • diagnosis : une maladie diagnostiquée par un médecin (ex. « on m\'a diagnostiqué une fibromyalgie »). "name" = le nom de la maladie, "detail" = qui l\'a posé ou les précisions si dites, "when" = la date du diagnostic si dite. Elle s\'ajoute toute seule à la liste des maladies.\n' +
+      '  Une entrée peut être PRÉVUE dans le futur (rendez-vous, prise ou passage à la pharmacie à venir…) : mets alors la date et l\'heure futures dans "when". L\'appli la rappellera le moment venu pour la confirmer.\n' +
       '  • treatment : CHANGEMENT du traitement de fond (début, arrêt, nouvelle dose, changement de molécule). "name" = médicament, "detail" = ce qui change (ex. "de 10 mg à 20 mg", "arrêt").\n' +
       '  • pharmacy : passage à la pharmacie pour renouveler ou récupérer le traitement. "name" = "Passage à la pharmacie", "detail" = "hebdomadaire", "mensuelle" ou "trimestrielle" si la personne le précise.\n' +
       '  • note : toute autre information utile au suivi (sommeil, stress, repas, activité, rendez-vous médical). "name" = titre très court, "detail" = le texte.\n' +
@@ -1520,6 +1576,9 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     add('changement de traitement de fond', data.changes, function (x) {
       return x.name + ' : ' + (x.how ? x.how + ' ' : '') + (x.detail || '');
     });
+    add('diagnostic', data.diagnoses, function (x) {
+      return x.name + (x.note ? ' - ' + x.note : '');
+    });
     add('passage à la pharmacie', data.pharmacy, function (x) {
       return (RX[x.rx] || RX.monthly).label + (x.note ? ' - ' + x.note : '');
     });
@@ -1550,6 +1609,8 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
   function fmtDay(ts) {
     return new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   }
+
+  function fmtTime(ts) { var d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
   function fmtNum(n) {
     if (n == null || !isFinite(n)) return '';
@@ -1718,6 +1779,38 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     data.taken = data.taken.filter(function (x) { return x.day >= cut; });
     return rec;
   }
+  /* Médicaments dits « pris » dans le chat : s'ils couvrent toute une prise prévue du traitement de fond,
+     cette prise est validée à l'heure dite (au lieu d'être notée comme une prise « si besoin »).
+     events = [{ name, ts }] ; renvoie { slots: [{ slot, day, ts, names }], rest: [index des events non utilisés] } */
+  function dailyFromReported(data, events) {
+    var bySlot = {};
+    events.forEach(function (e, i) {
+      var d = looseMatchDrug(data, e.name);
+      if (!d) return;
+      var day = startOfDay(e.ts), best = null;
+      SLOT_KEYS.forEach(function (k) {
+        var cfg = (data.slots || {})[k];
+        if (!cfg || !(dosesOn(d, day)[k] > 0) || takenOn(data, k, day)) return;
+        var gap = Math.abs(atTime(day, cfg.time) - e.ts);
+        if (gap <= 6 * HOUR && (!best || gap < best.gap)) best = { k: k, gap: gap };
+      });
+      if (!best) return;
+      var key = best.k + '|' + day;
+      var g = bySlot[key] || (bySlot[key] = { slot: best.k, day: day, ts: e.ts, ids: {}, idx: [], names: [] });
+      g.ids[d.id] = true; g.idx.push(i); g.names.push(d.name);
+      if (e.ts < g.ts) g.ts = e.ts;
+    });
+    var used = {}, slots = [];
+    Object.keys(bySlot).forEach(function (key) {
+      var g = bySlot[key];
+      var need = slotDrugs(data, g.slot, g.day).map(function (x) { return x.drug.id; });
+      if (!need.length || !need.every(function (id) { return g.ids[id]; })) return;
+      g.idx.forEach(function (i) { used[i] = true; });
+      slots.push({ slot: g.slot, day: g.day, ts: g.ts, names: g.names });
+    });
+    return { slots: slots, rest: events.map(function (e, i) { return i; }).filter(function (i) { return !used[i]; }) };
+  }
+
   function unmarkTaken(data, slot, dayTs) {
     var day = startOfDay(dayTs);
     data.taken = (data.taken || []).filter(function (x) { return !(x.slot === slot && x.day === day); });
@@ -1769,6 +1862,21 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     var list = (data && data.drugs) || [], i;
     for (i = 0; i < list.length; i++) if (normName(list[i].name) === k) return list[i];
     for (i = 0; i < list.length; i++) { var dn = normName(list[i].name); if (dn.length >= 4 && k.indexOf(dn + ' ') === 0) return list[i]; }
+    return null;
+  }
+
+  /* Correspondance plus souple pour ce qui est dit dans le chat : « L thyroxine » = « L-thyroxin », « levothyrox » ≠ « l-thyroxin » */
+  function looseMatchDrug(data, name) {
+    var d = matchDrug(data, name);
+    if (d) return d;
+    var k = normName(name).replace(/[^a-z0-9]/g, '');
+    if (k.length < 4) return null;
+    var list = (data && data.drugs) || [];
+    for (var i = 0; i < list.length; i++) {
+      var dn = normName(list[i].name).replace(/[^a-z0-9]/g, '');
+      if (dn.length < 4) continue;
+      if (dn === k || (Math.abs(dn.length - k.length) <= 2 && (dn.indexOf(k) === 0 || k.indexOf(dn) === 0))) return list[i];
+    }
     return null;
   }
 
@@ -2179,6 +2287,16 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
         });
       });
     }
+    /* Saisies prévues à l'avance : rappel le moment venu, avec « Fait », « Rappel » et « Annuler » */
+    var st = data.settings || {};
+    if (st.confirmPlanned !== false && st.futureEntries !== false) {
+      (data.planned || []).forEach(function (it) {
+        if (!(it.ts > now) || it.ts > now + 60 * DAYMS) return;
+        var n = plannedNotice(it);
+        n.ts = it.ts;
+        out.push(n);
+      });
+    }
     /* Médicaments périmés : une seule notification par jour qui regroupe tout ce qui est à jeter,
        avec « Fait » (jetés : retirés du stock) et « Rappel demain ». */
     if (ps.expiry !== false) {
@@ -2194,6 +2312,24 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
       });
     }
     return out.sort(function (a, b) { return a.ts - b.ts; });
+  }
+
+  /* ---------- Saisies prévues à l'avance (data.planned, avec leur type dans .kind) ----------
+     Elles ne comptent nulle part (stock, analyse, maladies…) tant qu'elles ne sont pas confirmées avec « Fait ». */
+  var PLAN_LABEL = { symptom: 'Symptôme prévu', medication: 'Médicament à prendre', treatment: 'Changement de traitement prévu', diagnosis: 'Diagnostic prévu', pharmacy: 'Passage à la pharmacie prévu', note: 'Prévu' };
+  function plannedNotice(it) {
+    var body = it.name + (it.kind === 'medication' && it.dose ? ' ' + it.dose : '') +
+      (it.kind === 'treatment' && (it.how || it.detail) ? ' : ' + [it.how, it.detail].filter(Boolean).join(', ') : '') +
+      (it.kind === 'note' && it.text ? ' : ' + it.text : '') + (it.note ? ' (' + it.note + ')' : '');
+    var title = PLAN_LABEL[it.kind] || 'Rappel';
+    return {
+      kind: 'planned', title: title, body: body, mode: 'sound', sound: 'doux', repeat: 0, repeats: [], sticky: true,
+      extra: { kind: 'planned', id: it.id, key: 'plan:' + it.id, title: title, body: body, sticky: true }
+    };
+  }
+  /* Saisies prévues dont l'heure est passée, pas encore confirmées */
+  function plannedDue(data, now) {
+    return (data.planned || []).filter(function (x) { return x.ts <= now; }).sort(function (a, b) { return a.ts - b.ts; });
   }
 
   /* Comprimés périmés à jeter : on regarde le stock RÉEL du moment (pas de prévision).
@@ -2347,7 +2483,7 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     Pistes pour un symptôme : maladies dont il fait partie, traitements de fond et médicaments occasionnels
     dont il est un effet indésirable connu ou observé après les prises. analysis = résultat de analyze() (facultatif).
   */
-  function causesFor(data, symptom, now, analysis) {
+  function causesFor(data, symptom, now, analysis, windowHours) {
     now = now || Date.now();
     var items = [];
 
@@ -2361,18 +2497,22 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     (data.drugs || []).forEach(function (d) {
       if (!hasSymptom(d.sideEffects, symptom)) return;
       var ch = recentChange(data, d.name, now);
-      items.push({ kind: 'drug', label: d.name + (d.strength ? ' ' + d.strength : ''), score: ch ? 3 : 1,
+      items.push({ kind: 'drug', name: d.name, label: d.name + (d.strength ? ' ' + d.strength : ''), score: ch ? 3 : 1,
         why: 'Effet indésirable connu' + (d.action ? ' (' + d.action.toLowerCase() + ')' : '') + '.' +
           (ch ? ' Traitement modifié le ' + fmtDay(ch.ts) + ' : à surveiller de près.' : '') });
     });
 
+    /* médicaments pris (traitement de fond ou « si besoin ») : effet connu ou signal dans ton carnet */
+    var drugKey = {};
+    items.forEach(function (it, i) { if (it.kind === 'drug') drugKey[normName(it.name || it.label)] = i; });
     var seen = {};
-    (data.meds || []).forEach(function (m) {
+    var events = intakeEvents(data);
+    events.forEach(function (m) {
       var k = normName(m.name);
       if (!k || seen[k]) return;
       seen[k] = true;
       var info = findInfo(data, m.name);
-      var known = info && hasSymptom(info.sideEffects, symptom);
+      var known = info && hasSymptom(info.sideEffects, symptom) && !(k in drugKey);
       var stat = null;
       if (analysis) {
         analysis.forEach(function (r) {
@@ -2389,8 +2529,45 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
       if (known) why.push('Effet indésirable connu' + (info.action ? ' (' + info.action.toLowerCase() + ')' : '') + '.');
       if (stat) why.push('Apparu après ' + stat.row.newAfter + ' prise(s) sur ' + stat.row.eligible + ' dans ton carnet' +
         (stat.row.baseline != null ? ' (en temps normal : ' + Math.round(stat.row.baseline * 100) + ' %)' : '') + '.');
-      items.push({ kind: 'occasional', label: m.name, score: (known ? 1 : 0) + (stat ? (stat.level === 'high' ? 3 : 2) : 0), why: why.join(' ') });
+      var sc = (known ? 1 : 0) + (stat ? (stat.level === 'high' ? 3 : 2) : 0);
+      if (k in drugKey) { var it = items[drugKey[k]]; it.why += ' ' + why.join(' '); it.score += sc; return; }
+      drugKey[k] = items.length;
+      items.push({ kind: m.daily ? 'drug' : 'occasional', name: m.name, label: m.name, score: sc, why: why.join(' ') });
     });
+
+    /* pris dans les W heures AVANT ce symptôme : piste possible, même sans effet connu */
+    var W = (windowHours || 6) * HOUR;
+    var occ = (data.symptoms || []).filter(function (x) { return sameSymptom(x.name, symptom); }).map(function (x) { return x.ts; }).sort(function (a, b) { return a - b; });
+    if (occ.length) {
+      var before = {};
+      occ.forEach(function (st) {
+        var took = {};
+        events.forEach(function (m) {
+          if (m.ts > st || m.ts < st - W) return;
+          var k = normName(m.name);
+          if (!took[k] || m.ts > took[k].ts) took[k] = m;
+        });
+        Object.keys(took).forEach(function (k) {
+          var b = before[k] || (before[k] = { n: 0, m: took[k], st: st });
+          b.n++;
+          if (st >= b.st) { b.m = took[k]; b.st = st; }
+        });
+      });
+      Object.keys(before).forEach(function (k) {
+        var b = before[k];
+        var txt = 'Pris dans les ' + (windowHours || 6) + ' h avant ' + (occ.length === 1 ? 'ce symptôme' : b.n + ' fois sur ' + occ.length + ' où tu l’as noté') +
+          ' (dernière fois : pris le ' + fmtDay(b.m.ts) + ' à ' + fmtTime(b.m.ts) + ', symptôme à ' + fmtTime(b.st) + ').';
+        var sc = 0.5 + (occ.length > 1 ? b.n / occ.length : 0);
+        if (k in drugKey) { var it = items[drugKey[k]]; it.why += ' ' + txt; it.score += sc; return; }
+        drugKey[k] = items.length;
+        items.push({ kind: b.m.daily ? 'drug' : 'occasional', name: b.m.name, label: labelFor(b.m.name), score: sc, why: txt });
+      });
+    }
+
+    function labelFor(name) {
+      var d = matchDrug(data, name);
+      return d ? d.name + (d.strength ? ' ' + d.strength : '') : name;
+    }
 
     items.sort(function (a, b) { return b.score - a.score; });
     return items.map(function (x) { return { kind: x.kind, label: x.label, why: x.why }; });
@@ -2419,7 +2596,7 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
       var counts = {};
       e.names.forEach(function (s) { counts[s.name] = (counts[s.name] || 0) + 1; });
       label = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0];
-      var items = causesFor(data, label, now, analysis);
+      var items = causesFor(data, label, now, analysis, windowHours || 6);
       var old = data.causes[k];
       var entry = { symptom: label, count: e.count, last: e.last, items: items, at: now };
       if (old && old.aiNote) entry.aiNote = old.aiNote;
@@ -2612,14 +2789,105 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     drug.steps = keep;
   }
 
+  /* ---------- Diagnostics : synchronisés dans les deux sens avec la date de diagnostic des maladies ----------
+     Une saisie « Diagnostic » du calendrier est reliée à sa maladie (diseaseId).
+     - saisie créée ou modifiée -> la maladie est créée si besoin, sa date de diagnostic = date de la saisie ;
+     - date renseignée ou changée dans la maladie -> la saisie du calendrier est créée ou déplacée ;
+     - date effacée dans la maladie -> la saisie disparaît du calendrier ; saisie supprimée -> la date est effacée. */
+  function diseaseOf(data, dg) {
+    var list = data.diseases || [], found = null;
+    if (dg.diseaseId) list.forEach(function (d) { if (!found && d.id === dg.diseaseId) found = d; });
+    if (!found) list.forEach(function (d) { if (!found && normName(d.name) === normName(dg.name)) found = d; });
+    return found;
+  }
+  function linkedEntries(data, dis) {
+    return (data.diagnoses || []).filter(function (x) {
+      return x.diseaseId ? x.diseaseId === dis.id : normName(x.name) === normName(dis.name);
+    });
+  }
+
+  /* Renvoie { action: 'added' | 'dated' | 'none', disease } */
+  function applyDiagnosis(data, dg) {
+    var name = String(dg && dg.name || '').trim();
+    if (!name) return { action: 'none' };
+    data.diseases = data.diseases || [];
+    var found = diseaseOf(data, dg);
+    var day = ymd(dg.ts || Date.now());
+    if (found) {
+      dg.diseaseId = found.id;
+      var other = (data.diseases || []).some(function (d) { return d !== found && normName(d.name) === normName(name); });
+      if (normName(found.name) !== normName(name) && !other) found.name = name;
+      if (found.diagnosed !== day) { found.diagnosed = day; return { action: 'dated', disease: found }; }
+      return { action: 'none', disease: found };
+    }
+    var dis = { id: uid(), name: name, diagnosed: day, symptoms: [], note: '' };
+    data.diseases.push(dis);
+    dg.diseaseId = dis.id;
+    return { action: 'added', disease: dis };
+  }
+
+  /* Maladie enregistrée -> calendrier. Renvoie 'added' | 'moved' | 'removed' | 'none' */
+  function diseaseToCalendar(data, dis, now) {
+    now = now || Date.now();
+    data.diagnoses = data.diagnoses || [];
+    var linked = linkedEntries(data, dis);
+    var day = dis.diagnosed ? parseYmd(dis.diagnosed) : null;
+    if (day == null) {
+      if (!linked.length) return 'none';
+      data.diagnoses = data.diagnoses.filter(function (x) { return linked.indexOf(x) < 0; });
+      return 'removed';
+    }
+    var ts = Math.min(atTime(day, '12:00'), Math.max(day, now));
+    if (!linked.length) {
+      data.diagnoses.push({ id: uid(), name: dis.name, ts: ts, note: '', diseaseId: dis.id });
+      return 'added';
+    }
+    var e = linked[0], changed = false;
+    if (e.diseaseId !== dis.id) { e.diseaseId = dis.id; changed = true; }
+    if (e.name !== dis.name) { e.name = dis.name; changed = true; }
+    if (startOfDay(e.ts) !== day) { e.ts = ts; return 'moved'; }
+    return changed ? 'moved' : 'none';
+  }
+
+  /* Saisie « Diagnostic » supprimée -> la date de la maladie est effacée */
+  function diagnosisRemoved(data, dg) {
+    var dis = diseaseOf(data, dg);
+    if (!dis || linkedEntries(data, dis).length) return null;
+    if (dis.diagnosed === ymd(dg.ts)) { dis.diagnosed = ''; return dis; }
+    return null;
+  }
+
+  /* Maladie supprimée -> ses saisies « Diagnostic » aussi */
+  function diseaseRemoved(data, dis) {
+    var linked = linkedEntries(data, dis);
+    data.diagnoses = (data.diagnoses || []).filter(function (x) { return linked.indexOf(x) < 0; });
+    return linked.length;
+  }
+
+  /* Au démarrage et après un import : met les deux côtés d'accord (la date de la maladie fait foi) */
+  function syncDiagnoses(data, now) {
+    var changed = false;
+    data.diagnoses = data.diagnoses || [];
+    data.diagnoses.forEach(function (e) {
+      if (!diseaseOf(data, e)) { applyDiagnosis(data, e); changed = true; }
+      else if (!e.diseaseId) { e.diseaseId = diseaseOf(data, e).id; changed = true; }
+    });
+    (data.diseases || []).forEach(function (d) {
+      var linked = linkedEntries(data, d);
+      if (!d.diagnosed && linked.length) { d.diagnosed = ymd(linked[0].ts); changed = true; return; }
+      if (diseaseToCalendar(data, d, now) !== 'none') changed = true;
+    });
+    return changed;
+  }
+
   /* ---------- Sauvegarde / import ---------- */
 
   function emptyData() {
     return {
-      symptoms: [], meds: [], changes: [], pharmacy: [], notes: [], taken: [],
+      symptoms: [], meds: [], changes: [], diagnoses: [], pharmacy: [], notes: [], taken: [], planned: [],
       diseases: [], drugs: [], oldDrugs: [], medInfo: {}, causes: {},
       slots: defaultSlots(), pharmacySettings: defaultPharmacySettings(),
-      settings: { windowHours: 6, model: 'gemini-3.5-flash-lite' }
+      settings: { windowHours: 6, model: 'gemini-3.5-flash-lite', futureEntries: true, confirmPlanned: true }
     };
   }
 
@@ -2659,7 +2927,7 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
   function normalizeImported(obj) {
     if (!obj || typeof obj !== 'object') return null;
     var d = emptyData();
-    ['symptoms', 'meds', 'changes', 'pharmacy', 'notes'].forEach(function (k) {
+    ['symptoms', 'meds', 'changes', 'diagnoses', 'pharmacy', 'notes'].forEach(function (k) {
       if (!Array.isArray(obj[k])) return;
       d[k] = obj[k].filter(function (x) {
         return x && typeof x.ts === 'number' && isFinite(x.ts) && String(x.name || '').trim();
@@ -2719,6 +2987,9 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     }
     if (obj.causes && typeof obj.causes === 'object') d.causes = obj.causes;
     if (isFinite(Number(obj.expiryMute)) && obj.expiryMute) d.expiryMute = Number(obj.expiryMute);
+    if (Array.isArray(obj.planned)) d.planned = obj.planned.filter(function (x) {
+      return x && KINDS.indexOf(x.kind) >= 0 && typeof x.ts === 'number' && isFinite(x.ts) && String(x.name || '').trim();
+    }).map(function (x) { var y = copyObj(x); y.id = y.id || uid(); return y; });
     return d;
   }
 
@@ -2756,6 +3027,17 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
 
   return {
     archiveDrug: archiveDrug,
+    plannedNotice: plannedNotice,
+    plannedDue: plannedDue,
+    PLAN_LABEL: PLAN_LABEL,
+    applyDiagnosis: applyDiagnosis,
+    diseaseToCalendar: diseaseToCalendar,
+    diagnosisRemoved: diagnosisRemoved,
+    diseaseRemoved: diseaseRemoved,
+    syncDiagnoses: syncDiagnoses,
+    dailyFromReported: dailyFromReported,
+    intakeEvents: intakeEvents,
+    fmtTime: fmtTime,
     expiryBanner: expiryBanner,
     discardLots: discardLots,
     lateSlots: lateSlots,
@@ -3158,6 +3440,14 @@ window.SUIVI_IMG = {
     var when = whenOf(tt, now);
     var dur = /depuis (ce matin|hier|une heure|\d+ ?(?:h|heures?|min|minutes?|jours?))/.exec(tt);
 
+    /* Diagnostic */
+    var dgm = /diagnostiqu\w* (?:une |un |de la |du |d'|l'|la |le )?([a-z\u00e0-\u00ff' -]{3,40}?)(?: par | le | hier| aujourd|[.,!]|$)/.exec(tt);
+    if (dgm) {
+      var dname = dgm[1].trim().replace(/^./, function (c) { return c.toUpperCase(); });
+      events.push({ type: 'diagnosis', name: dname, detail: /par (le |la )?(dr|docteur|médecin|medecin|neuro|rhumato)[^.,]*/.test(tt) ? tt.match(/par (le |la )?(dr|docteur|médecin|medecin|neuro|rhumato)[^.,]*/)[0] : null, when: when });
+      reply.push('Je te propose d’enregistrer ce diagnostic : ' + dname.toLowerCase() + ' sera ajoutée à tes maladies.');
+    }
+
     /* Passage à la pharmacie */
     if (/pharmacie/.test(tt)) {
       var q = /trimestr|3 mois|90 jours/.test(tt);
@@ -3311,6 +3601,10 @@ window.SUIVI_IMG = {
 
   /* Notes, changements de traitement, pharmacie */
   D.notes.push({ id: nid('n'), name: 'Mauvaise nuit', ts: at(33, 7, 40), text: 'Réveillé trois fois.' });
+  D.planned = [
+    { id: nid('p'), kind: 'note', name: 'Rendez-vous rhumatologue', ts: Date.now() + 2 * 86400000, text: 'Apporter les dernières prises de sang.' },
+    { id: nid('p'), kind: 'pharmacy', name: 'Passage à la pharmacie', ts: Date.now() - 40 * 60000, rx: 'monthly', items: [], note: '' }
+  ];
   D.notes.push({ id: nid('n'), name: 'Rendez-vous médecin', ts: at(14, 16, 0), text: 'Début de la sertraline à petite dose.' });
   D.notes.push({ id: nid('n'), name: 'Stress au travail', ts: at(9, 18, 0), text: 'Semaine chargée.' });
   D.changes.push({ id: nid('c'), name: 'Ésoméprazole', ts: at(40, 9, 0), how: 'Début', detail: '20 mg le matin' });
@@ -3335,7 +3629,7 @@ window.SUIVI_IMG = {
   window.SuiviNotif = {
     show: function (n, play) {
       var el = document.getElementById('demo-notif');
-      el.querySelector('.t').textContent = n.kind === 'expiry' ? '🗑️ ' + String(n.title).toUpperCase() : n.title;
+      el.querySelector('.t').textContent = n.kind === 'expiry' ? '🗑️ ' + String(n.title).toUpperCase() : n.kind === 'planned' ? '📅 ' + String(n.title).toUpperCase() : n.title;
       el.querySelector('.b').textContent = n.kind === 'expiry' ? n.body.split(' · ').map(function (p) { return '• ' + p; }).join('\n') + '\n\nÀ rapporter à la pharmacie. Appuie sur « Fait » une fois jetés, ou sur « Rappel demain ».' : n.body;
       el.querySelector('.m').textContent = n.mode === 'sound' ? '🔔 avec son' : '🔕 silencieux';
       el.classList.add('show');
@@ -3343,8 +3637,8 @@ window.SUIVI_IMG = {
       window.__nt = setTimeout(function () { el.classList.remove('show'); }, 5000);
       var act = el.querySelector('.acts');
       act.textContent = '';
-      if ((n.kind === 'slot' || n.kind === 'expiry') && n.extra) {
-        (n.kind === 'expiry' ? [['fait', 'Fait'], ['demain', 'Rappel demain']] : [['fait', 'Fait'], ['reporter', 'Reporter']]).forEach(function (a) {
+      if ((n.kind === 'slot' || n.kind === 'expiry' || n.kind === 'planned') && n.extra) {
+        (n.kind === 'expiry' ? [['fait', 'Fait'], ['demain', 'Rappel demain']] : n.kind === 'planned' ? [['fait', 'Fait'], ['rappel', 'Rappel'], ['annuler', 'Annuler']] : [['fait', 'Fait'], ['reporter', 'Reporter']]).forEach(function (a) {
           var b = document.createElement('button'); b.type = 'button'; b.textContent = a[1]; b.setAttribute('data-act', a[0]);
           b.addEventListener('click', function () { el.classList.remove('show'); clearTimeout(window.__nt); window.__suiviNotifAction(a[0], n.extra); });
           act.appendChild(b);
@@ -3398,15 +3692,17 @@ window.SUIVI_IMG = {
   var DAY = 24 * 3600 * 1000;
 
   var KINDS = L.KINDS;
-  var KIND_LABEL = { symptom: 'Symptôme', medication: 'Médicament pris', treatment: 'Traitement de fond', pharmacy: 'Passage à la pharmacie', note: 'Note' };
-  var KIND_SHORT = { symptom: 'Symptôme', medication: 'Médicament', treatment: 'Traitement', pharmacy: 'Pharmacie', note: 'Note' };
-  var KIND_COUNT = { symptom: ['symptôme', 'symptômes'], medication: ['médicament', 'médicaments'], treatment: ['changement de traitement', 'changements de traitement'], pharmacy: ['passage à la pharmacie', 'passages à la pharmacie'], note: ['note', 'notes'] };
+  var KIND_LABEL = { symptom: 'Symptôme', medication: 'Médicament pris', treatment: 'Traitement de fond', diagnosis: 'Diagnostic', pharmacy: 'Passage à la pharmacie', note: 'Note' };
+  var KIND_SHORT = { symptom: 'Symptôme', medication: 'Médicament', treatment: 'Traitement', diagnosis: 'Diagnostic', pharmacy: 'Pharmacie', note: 'Note' };
+  var KIND_COUNT = { symptom: ['symptôme', 'symptômes'], medication: ['médicament', 'médicaments'], treatment: ['changement de traitement', 'changements de traitement'], diagnosis: ['diagnostic', 'diagnostics'], pharmacy: ['passage à la pharmacie', 'passages à la pharmacie'], note: ['note', 'notes'] };
   var HOW = ['Début', 'Arrêt', 'Dose modifiée', 'Autre'];
   var TITLES = { chat: 'Discuter', calendar: 'Calendrier', diseases: 'Mes maladies', treatments: 'Mes traitements', analysis: 'Analyse', settings: 'Réglages' };
 
   /* ---------- Données ---------- */
 
   var data = load();
+  /* diagnostics : calendrier et maladies d'accord (ex. maladies déjà datées avant cette version) */
+  try { if (L.syncDiagnoses(data, Date.now())) localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) { /* sans importance */ }
   var today0 = new Date();
   var ui = {
     tab: 'chat',
@@ -3504,6 +3800,7 @@ window.SUIVI_IMG = {
     medication: '<path d="M10.5 20.5a4.95 4.95 0 0 1-7-7l10-10a4.95 4.95 0 0 1 7 7z"/><path d="M8.5 8.5l7 7"/>',
     treatment: '<path d="M20 11a8 8 0 0 0-14.3-4.6L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.6L20 15.5"/><path d="M20 20v-4.5h-4.5"/>',
     pharmacy: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M12 9v6M9 12h6"/>',
+    diagnosis: '<path d="M6 3.5v5a4 4 0 0 0 8 0v-5"/><path d="M10 12.5v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="10.5" r="2"/>',
     note: '<path d="M5 19l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L9 18z"/><path d="M14.5 6.5l3 3"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/>',
     noon: '<circle cx="12" cy="14" r="3.5"/><path d="M12 4v2.5M4.5 14H7M17 14h2.5M6.7 8.7l1.6 1.6M17.3 8.7l-1.6 1.6M3 20h18"/>',
@@ -3639,6 +3936,8 @@ window.SUIVI_IMG = {
     } else if (kind === 'treatment') {
       if (it.how) parts.push(it.how);
       if (it.detail && it.detail !== it.how) parts.push(it.detail);
+    } else if (kind === 'diagnosis') {
+      if (it.note) parts.push(it.note);
     } else if (kind === 'pharmacy') {
       parts.push((L.RX[it.rx] || L.RX.monthly).label);
       if (it.items && it.items.length) parts.push(it.items.map(function (x) { return x.name + (x.strength ? ' ' + x.strength : '') + (x.qty ? ' ×' + L.fmtNum(x.qty) : ''); }).join(', '));
@@ -3651,10 +3950,11 @@ window.SUIVI_IMG = {
   function entryRow(kind, it, span) {
     var sub = entrySub(kind, it);
     var timeText = !span ? fmtTime(it.ts) : span.first ? 'Début' : span.last ? 'Fin' : 'Jour ' + (span.index + 1) + '/' + span.total;
-    return h('button', { class: 'entry', type: 'button', onclick: function () { openDetail(kind, it); } },
+    var pl = isPlanned(it);
+    return h('button', { class: 'entry' + (pl ? ' planned' : ''), type: 'button', onclick: function () { openDetail(kind, it); } },
       kindIcon(kind),
       h('div', { class: 'meta' },
-        h('div', { class: 'kind', text: KIND_LABEL[kind] }),
+        h('div', { class: 'kind', text: KIND_LABEL[kind] + (pl ? (it.ts <= Date.now() ? ' · à confirmer' : ' · prévu') : '') }),
         h('div', { class: 'name', text: it.name }),
         sub ? h('div', { class: 'sub', text: sub }) : null),
       h('div', { class: 'time', text: timeText }));
@@ -3674,10 +3974,10 @@ window.SUIVI_IMG = {
   function buildFields(kind, v) {
     v = v || {};
     if (kind === 'pharmacy') return buildPharmacyFields(v);
-    var nameLabels = { symptom: 'Symptôme', medication: 'Médicament', treatment: 'Médicament du traitement de fond', note: 'Titre' };
-    var placeholders = { symptom: 'Ex. Maux de tête', medication: 'Ex. Nefopam', treatment: 'Ex. Levothyrox', note: 'Ex. Mauvaise nuit' };
+    var nameLabels = { symptom: 'Symptôme', medication: 'Médicament', treatment: 'Médicament du traitement de fond', diagnosis: 'Maladie diagnostiquée', note: 'Titre' };
+    var placeholders = { symptom: 'Ex. Maux de tête', medication: 'Ex. Nefopam', treatment: 'Ex. Levothyrox', diagnosis: 'Ex. Fibromyalgie', note: 'Ex. Mauvaise nuit' };
     var name = h('input', { type: 'text', id: 'f-name', value: v.name || '', autocomplete: 'off', placeholder: placeholders[kind], 'aria-label': nameLabels[kind] });
-    var names = kind === 'note' ? [] : L.topNames(arrFor(kind), 8);
+    var names = kind === 'note' ? [] : kind === 'diagnosis' ? data.diseases.map(function (d) { return d.name; }).filter(function (n) { return !data.diagnoses.some(function (x) { return L.normName(x.name) === L.normName(n); }); }).slice(0, 8) : L.topNames(arrFor(kind), 8);
     var chips = names.length ? h('div', { class: 'chips' }, names.map(function (n) {
       return h('button', { type: 'button', class: 'chip', text: n, onclick: function () { name.value = n; } });
     })) : null;
@@ -3732,6 +4032,10 @@ window.SUIVI_IMG = {
       detail = h('input', { type: 'text', id: 'f-detail', value: v.detail || '', placeholder: 'Ex. de 50 mg à 100 mg', 'aria-label': 'Posologie et précisions' });
       els.push(h('label', { class: 'field' }, h('span', { class: 'lbl', text: 'Posologie et précisions' }), detail,
         h('div', { class: 'small muted', style: 'margin-top:4px', text: 'Mis à jour automatiquement dans l’onglet Traitements : « Début » ajoute le médicament, « Arrêt » le range dans les anciens médicaments, « Dose modifiée » prend la dernière dose écrite comme nouvelle dose par prise.' })));
+    } else if (kind === 'diagnosis') {
+      note = h('input', { type: 'text', id: 'f-note', value: v.note || '', placeholder: 'Ex. par le Dr Martin, rhumatologue', 'aria-label': 'Précisions' });
+      els.push(h('label', { class: 'field' }, h('span', { class: 'lbl', text: 'Par qui, précisions (facultatif)' }), note,
+        h('div', { class: 'small muted', style: 'margin-top:4px', text: 'Relié à l’onglet Maladies : la maladie y est ajoutée avec cette date, et changer la date d’un côté la change de l’autre.' })));
     } else {
       text = h('textarea', { id: 'f-text', placeholder: 'Ex. Réveillé trois fois cette nuit, journée chargée…', 'aria-label': 'Texte de la note', style: 'min-height:96px' });
       text.value = v.text || '';
@@ -3739,7 +4043,7 @@ window.SUIVI_IMG = {
     }
 
     var when = h('input', { type: 'datetime-local', id: 'f-when', value: L.toLocalInput(v.ts || Date.now()), 'aria-label': 'Date et heure' });
-    els.push(h('label', { class: 'field' }, h('span', { class: 'lbl', text: kind === 'symptom' ? 'Date et heure (début)' : 'Date et heure' }), when));
+    els.push(h('label', { class: 'field' }, h('span', { class: 'lbl', text: kind === 'symptom' ? 'Date et heure (début)' : kind === 'diagnosis' ? 'Date du diagnostic' : 'Date et heure' }), when));
 
     var periodOn = !!(kind === 'symptom' && v.endTs && v.endTs > v.ts), pMode = v.mode || 'continuous', endIn = null;
     if (kind === 'symptom') {
@@ -3772,6 +4076,7 @@ window.SUIVI_IMG = {
         }
         else if (kind === 'medication') { out.dose = dose.value.trim(); out.qty = num(qty.value); out.note = note.value.trim(); }
         else if (kind === 'treatment') { out.how = how.value; out.detail = detail.value.trim(); }
+        else if (kind === 'diagnosis') { out.note = note.value.trim(); }
         else { out.text = text.value.trim(); }
         return out;
       }
@@ -3780,7 +4085,9 @@ window.SUIVI_IMG = {
 
   function validate(vals) {
     if (!vals.name) return 'Indique un nom.';
-    if (vals.ts > Date.now() + 5 * 60 * 1000) return 'La date ne peut pas être dans le futur.';
+    if (vals.ts > Date.now() + 5 * 60 * 1000 && data.settings.futureEntries === false) return 'La date ne peut pas être dans le futur (saisies à l’avance désactivées dans Réglages).';
+    if (vals.ts > Date.now() + 400 * 86400000) return 'Date trop loin dans le futur.';
+    if (vals.ts > Date.now() + 5 * 60 * 1000 && vals.endTs) return 'Une période de plusieurs jours ne peut pas être prévue à l’avance.';
     if (vals.badEnd) return 'Indique la date de fin de la période.';
     if (vals.endTs && startOfDay(vals.endTs) <= startOfDay(vals.ts)) return 'La fin doit être après le jour de début.';
     return null;
@@ -3845,6 +4152,79 @@ window.SUIVI_IMG = {
   }
 
   /* opts : { values, onSave(vals), defaultTs, title } */
+  /* ---------- Saisies prévues à l'avance ---------- */
+  function isPlanned(item) { return !!item && data.planned.indexOf(item) >= 0; }
+  function isFuture(ts) { return ts > Date.now() + 5 * 60 * 1000; }
+  function plannedToast(it) {
+    var when = fmtDayLong(it.ts) + ' à ' + fmtTime(it.ts);
+    return data.settings.confirmPlanned === false ? 'Prévu le ' + when + '. Elle comptera automatiquement à cette heure-là.'
+      : 'Prévu le ' + when + '. Je te le rappellerai pour que tu confirmes avec « Fait ».';
+  }
+  function removeEntry(kind, item) {
+    var i = data.planned.indexOf(item);
+    if (i >= 0) { data.planned.splice(i, 1); return; }
+    var arr = arrFor(kind), j = arr.indexOf(item);
+    if (j >= 0) arr.splice(j, 1);
+  }
+  function plannedById(id) { return data.planned.filter(function (x) { return x.id === id; })[0] || null; }
+
+  /* « Fait » : la saisie prévue devient une vraie saisie, à l'heure prévue (rien d'autre ne change) */
+  function confirmPlanned(it, silent) {
+    if (!isPlanned(it)) return '';
+    data.planned.splice(data.planned.indexOf(it), 1);
+    var kind = it.kind;
+    delete it.kind;
+    arrFor(kind).push(it);
+    var extra = '';
+    if (kind === 'pharmacy') applyPharmacyStock(it);
+    if (kind === 'treatment') extra = applyChange(it);
+    if (kind === 'diagnosis') extra = applyDiag(it);
+    if (kind === 'medication') extra = stockNote([it.name]);
+    if (window.SuiviNotif && window.SuiviNotif.cancelKey) { try { window.SuiviNotif.cancelKey('plan:' + it.id); } catch (e) { /* sans importance */ } }
+    if (!silent && save()) toast('Confirmé : ' + it.name + '.' + (extra ? ' ' + extra : ''));
+    return extra;
+  }
+  /* « Rappel » : la saisie est décalée du délai choisi, et le rappel revient à ce moment-là */
+  function snoozePlanned(it, minutes) {
+    if (!isPlanned(it)) return;
+    it.ts = Date.now() + minutes * 60000;
+    if (window.SuiviNotif && window.SuiviNotif.cancelKey) { try { window.SuiviNotif.cancelKey('plan:' + it.id); } catch (e) { /* sans importance */ } }
+    if (save()) toast('Décalé à ' + (startOfDay(it.ts) === startOfDay(Date.now()) ? fmtTime(it.ts) : fmtDateTime(it.ts)) + '.');
+    render();
+  }
+  /* « Annuler » : la saisie prévue est supprimée */
+  function cancelPlanned(it, ask) {
+    if (!isPlanned(it)) return;
+    if (ask && !window.confirm('Annuler « ' + it.name + ' » ? La saisie prévue sera supprimée.')) return;
+    data.planned.splice(data.planned.indexOf(it), 1);
+    if (window.SuiviNotif && window.SuiviNotif.cancelKey) { try { window.SuiviNotif.cancelKey('plan:' + it.id); } catch (e) { /* sans importance */ } }
+    if (save()) toast('Annulé : ' + it.name + '.');
+    render();
+  }
+  function openPlannedSnooze(it) {
+    var cNum = h('input', { type: 'number', inputmode: 'numeric', min: '1', step: '1', placeholder: 'Ex. 45', 'aria-label': 'Délai personnalisé' });
+    var cUnit = h('select', { 'aria-label': 'Unité du délai' }, h('option', { value: '1', text: 'minutes' }), h('option', { value: '60', text: 'heures' }), h('option', { value: '1440', text: 'jours' }));
+    function go(m) { closeSheet(); snoozePlanned(it, m); }
+    openSheet('Me le rappeler plus tard', h('div', null,
+      h('p', { class: 'muted', text: '« ' + it.name + ' » sera décalé d’autant, et je te le rappellerai à ce moment-là.' }),
+      h('div', { class: 'snooze' }, [[10, 'Dans 10 min'], [30, 'Dans 30 min'], [60, 'Dans 1 h'], [180, 'Dans 3 h'], [1440, 'Demain']].map(function (o) {
+        return h('button', { class: 'btn', type: 'button', text: o[1], onclick: function () { go(o[0]); } });
+      })),
+      h('div', { class: 'custom-delay' }, h('span', { class: 'small muted', text: 'Personnalisé :' }), cNum, cUnit,
+        h('button', { class: 'btn small', type: 'button', text: 'Décaler', onclick: function () {
+          var v = num(cNum.value), m = v == null ? NaN : Math.round(v * Number(cUnit.value));
+          if (!(m >= 1 && m <= 60 * 24 * 60)) { toast('Choisis un délai entre 1 minute et 60 jours.'); return; }
+          go(m);
+        } }))));
+  }
+  /* Rappels de confirmation désactivés : une saisie prévue compte toute seule une fois son heure passée */
+  function autoConfirmPlanned() {
+    if (data.settings.confirmPlanned !== false) return false;
+    var due = L.plannedDue(data, Date.now());
+    due.forEach(function (it) { confirmPlanned(it, true); });
+    return due.length > 0;
+  }
+
   function openForm(kind, item, opts) {
     opts = opts || {};
     var editing = !!item;
@@ -3860,10 +4240,20 @@ window.SUIVI_IMG = {
             var err = validate(vals);
             if (err) { toast(err); return; }
             if (opts.onSave) opts.onSave(vals);
+            else if (isPlanned(item) || (!editing && isFuture(vals.ts)) || (editing && isFuture(vals.ts))) {
+              /* saisie prévue à l'avance : rien ne compte avant la confirmation */
+              if (editing && !isPlanned(item)) { removeEntry(kind, item); Object.assign(item, vals); item.kind = kind; data.planned.push(item); }
+              else if (editing) Object.assign(item, vals);
+              else { vals.id = L.uid(); vals.kind = kind; data.planned.push(vals); }
+              var it2 = editing ? item : vals;
+              if (window.SuiviNotif && window.SuiviNotif.cancelKey) { try { window.SuiviNotif.cancelKey('plan:' + it2.id); } catch (e) { /* sans importance */ } }
+              ui.selDay = startOfDay(it2.ts); ui.month = { y: new Date(it2.ts).getFullYear(), m: new Date(it2.ts).getMonth() };
+              if (save()) toast(plannedToast(it2));
+            }
             else {
               if (editing) Object.assign(item, vals);
               else { vals.id = L.uid(); arrFor(kind).push(vals); if (kind === 'pharmacy') applyPharmacyStock(vals); ui.selDay = startOfDay(vals.ts); ui.month = { y: new Date(vals.ts).getFullYear(), m: new Date(vals.ts).getMonth() }; }
-              var chg = kind === 'treatment' ? applyChange(editing ? item : vals) : '';
+              var chg = kind === 'treatment' ? applyChange(editing ? item : vals) : kind === 'diagnosis' ? applyDiag(editing ? item : vals) : '';
               if (save()) toast((editing ? 'Modifié.' : 'Enregistré.') + (kind === 'medication' ? stockNote([vals.name]) : '') + (chg ? ' ' + chg : ''));
             }
             closeSheet();
@@ -3895,6 +4285,10 @@ window.SUIVI_IMG = {
     } else if (kind === 'treatment') {
       row('Type de changement', item.how);
       row('Posologie et précisions', item.detail);
+    } else if (kind === 'diagnosis') {
+      row('Par qui, précisions', item.note);
+      var dis = data.diseases.filter(function (d) { return L.normName(d.name) === L.normName(item.name); })[0];
+      row('Dans Maladies', dis ? 'Oui' + (dis.diagnosed ? ', diagnostiquée le ' + fmtDayLong(L.parseYmd(dis.diagnosed)) : '') : 'Non (supprimée de la liste)');
     } else if (kind === 'pharmacy') {
       row('Délivrance', (L.RX[item.rx] || L.RX.monthly).short + ' (rappel après ' + (L.RX[item.rx] || L.RX.monthly).days + ' jours)');
       row(item.rx === 'weekly' ? 'Prochaine délivrance le' : 'Renouvellement possible le', fmtDayLong(L.reminderDay(item)));
@@ -3903,22 +4297,33 @@ window.SUIVI_IMG = {
     } else {
       row('Texte', item.text);
     }
+    var planned = isPlanned(item);
     var body = h('div', null,
       h('span', { class: 'badge ' + kind, text: KIND_LABEL[kind] }),
+      planned ? h('span', { class: 'badge planned', text: item.ts <= Date.now() ? 'À confirmer' : 'Prévu' }) : null,
       h('div', { style: 'font-size:1.3rem;font-weight:700;margin:2px 0 6px;overflow-wrap:anywhere', text: item.name }),
       h('div', { class: 'kv' }, rows),
+      planned ? h('div', { class: 'notice info', style: 'margin-top:10px', text: 'Saisie prévue : elle ne compte pas encore (stock, analyse…). ' +
+        (data.settings.confirmPlanned === false ? 'Elle comptera toute seule à son heure.' : 'Le moment venu, je te le rappelle pour que tu confirmes.') }) : null,
+      planned && item.ts <= Date.now() ? h('div', { class: 'ab-actions plan-actions' },
+        h('button', { type: 'button', class: 'btn primary', text: 'Fait', onclick: function () { closeSheet(); confirmPlanned(item); render(); } }),
+        h('button', { type: 'button', class: 'btn', text: 'Rappel', onclick: function () { openPlannedSnooze(item); } }),
+        h('button', { type: 'button', class: 'btn', text: 'Annuler', onclick: function () { closeSheet(); cancelPlanned(item, true); } })) : null,
+      planned && item.ts > Date.now() ? h('div', { class: 'ab-actions plan-actions' },
+        h('button', { type: 'button', class: 'btn', text: 'Annuler cette saisie prévue', onclick: function () { closeSheet(); cancelPlanned(item, true); } })) : null,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', text: 'Modifier', onclick: function () { openForm(kind, item); } }),
         h('button', {
           class: 'btn danger', type: 'button', text: 'Supprimer', onclick: function () {
             if (!window.confirm('Supprimer cette entrée ?')) return;
-            var arr = arrFor(kind);
-            var i = arr.indexOf(item);
-            if (i >= 0) arr.splice(i, 1);
+            var wasPlanned = isPlanned(item);
+            removeEntry(kind, item);
+            if (wasPlanned && window.SuiviNotif && window.SuiviNotif.cancelKey) { try { window.SuiviNotif.cancelKey('plan:' + item.id); } catch (e) { /* sans importance */ } }
+            var undated = kind === 'diagnosis' && !wasPlanned ? L.diagnosisRemoved(data, item) : null;
             save();
             closeSheet();
             render();
-            toast('Supprimé.');
+            toast('Supprimé.' + (undated ? ' Date de diagnostic retirée de ' + undated.name + '.' : ''));
           }
         })));
     openSheet('Détail', body);
@@ -4051,6 +4456,7 @@ window.SUIVI_IMG = {
     else if (ev.type === 'medication') { v.dose = ev.dose || ''; v.qty = ev.qty != null ? ev.qty : null; v.note = ev.detail || ''; }
     else if (ev.type === 'treatment') { v.how = ev.how || guessHow(ev.detail || ''); v.detail = ev.detail || ''; }
     else if (ev.type === 'pharmacy') { v.rx = ev.rx || L.guessRx(ev.detail || ''); v.items = ev.items || []; v.note = ''; }
+    else if (ev.type === 'diagnosis') { v.note = ev.detail || ''; }
     else { v.text = ev.detail || ''; }
     return v;
   }
@@ -4061,6 +4467,7 @@ window.SUIVI_IMG = {
     else if (ev.type === 'medication') { ev.dose = vals.dose; ev.qty = vals.qty != null ? vals.qty : null; ev.detail = vals.note; }
     else if (ev.type === 'treatment') { ev.how = vals.how; ev.detail = vals.detail; }
     else if (ev.type === 'pharmacy') { ev.rx = vals.rx; ev.items = vals.items; ev.detail = vals.note; }
+    else if (ev.type === 'diagnosis') { ev.detail = vals.note; }
     else { ev.detail = vals.text; }
   }
 
@@ -4071,16 +4478,34 @@ window.SUIVI_IMG = {
       if (err) { toast(pend[i].name + ' : ' + err); return; }
     }
     var chgs = [];
+    /* médicaments du traitement de fond dits « pris » : la prise prévue est validée à l'heure dite */
+    var medEv = pend.filter(function (e) { return e.type === 'medication' && !(isFuture(e.ts) && data.settings.futureEntries !== false); });
+    var daily = L.dailyFromReported(data, medEv.map(function (e) { return { name: e.name, ts: eventToVals(e).ts }; }));
+    var asDaily = {};
+    medEv.forEach(function (e, i) { if (daily.rest.indexOf(i) < 0) asDaily[e.id || i] = e; });
+    daily.slots.forEach(function (x) {
+      L.markTaken(data, x.slot, x.day, x.ts);
+      if (window.SuiviNotif && window.SuiviNotif.cancelKey) { try { window.SuiviNotif.cancelKey(x.slot + ':' + x.day); } catch (e) { /* sans importance */ } }
+      chgs.push(L.SLOT_NAME[x.slot] + ' validée à ' + L.fmtTime(x.ts) + '.');
+    });
+    var plannedN = 0;
     pend.forEach(function (ev) {
+      if (isFuture(ev.ts) && data.settings.futureEntries !== false) {
+        var pv = eventToVals(ev); pv.id = L.uid(); pv.kind = ev.type; data.planned.push(pv); ev.state = 'saved'; plannedN++;
+        return;
+      }
+      if (ev.type === 'medication' && Object.keys(asDaily).some(function (k) { return asDaily[k] === ev; })) { ev.state = 'saved'; return; }
       var vals = eventToVals(ev);
       vals.id = L.uid();
       arrFor(ev.type).push(vals);
       if (ev.type === 'treatment') { var c = applyChange(vals); if (c) chgs.push(c); }
+      if (ev.type === 'diagnosis') { var dg = applyDiag(vals); if (dg) chgs.push(dg); }
       ev.state = 'saved';
     });
     var lastTs = pend.length ? pend[pend.length - 1].ts : Date.now();
     ui.selDay = startOfDay(lastTs);
     ui.month = { y: new Date(lastTs).getFullYear(), m: new Date(lastTs).getMonth() };
+    if (plannedN) chgs.push(plannedN + (plannedN > 1 ? ' saisies prévues : je te les rappellerai.' : ' saisie prévue : je te la rappellerai.'));
     if (save()) toast(pend.length + (pend.length > 1 ? ' entrées enregistrées.' : ' entrée enregistrée.') + stockNote(pend.filter(function (e) { return e.type === 'medication'; }).map(function (e) { return e.name; })) + (chgs.length ? ' ' + chgs.join(' ') : ''));
     saveChat();
     render();
@@ -4206,6 +4631,13 @@ window.SUIVI_IMG = {
         { text: 'Fait', main: true, run: function () { markSlotDone(x.slot, today); } },
         { text: 'Reporter', run: function () { openSnooze(extra); } }]));
     });
+    if (data.settings.confirmPlanned !== false) L.plannedDue(data, now).forEach(function (it) {
+      var n = L.plannedNotice(it);
+      out.push(alertBanner(n.title + ' · à confirmer', n.body + ' (prévu ' + (startOfDay(it.ts) === today ? 'à ' + fmtTime(it.ts) : 'le ' + fmtDateTime(it.ts)) + ')', [
+        { text: 'Fait', main: true, run: function () { confirmPlanned(it); render(); } },
+        { text: 'Rappel', run: function () { openPlannedSnooze(it); } },
+        { text: 'Annuler', run: function () { cancelPlanned(it, true); } }]));
+    });
     var ex = L.expiryBanner(data, now);
     if (ex) out.push(alertBanner(ex.title, ex.body + '. À rapporter à la pharmacie.', [
       { text: 'Fait', main: true, run: function () { discardExpired(ex.extra); } },
@@ -4263,7 +4695,7 @@ window.SUIVI_IMG = {
     var system = L.buildChatSystem(now, knownLists(), L.summarizeForAI(data, 14, now), L.analysisDigest(data, data.settings.windowHours || 6, now), L.buildProfile(data, now));
     callGemini(system, L.buildChatContents(history, text), true)
       .then(function (raw) {
-        var res = L.parseChatResponse(raw, Date.now());
+        var res = L.parseChatResponse(raw, Date.now(), data.settings.futureEntries !== false);
         ui.chatBusy = false;
         if (!res) {
           toast('Je n’ai pas réussi à lire la réponse de l’IA. Réessaie.');
@@ -4453,7 +4885,7 @@ window.SUIVI_IMG = {
       var e = map[c.ts];
       var counts = e ? e.counts : L.emptyCounts();
       var label = fmtDayLong(c.ts) + ' : ' + (e ? countsLabel(counts) : 'aucune saisie');
-      var total = counts.symptom + counts.medication + counts.treatment + counts.pharmacy + counts.note;
+      var total = KINDS.reduce(function (t, k) { return t + (counts[k] || 0); }, 0);
       var per = e ? e.items.filter(function (x) { return x.kind === 'symptom' && x.span; })[0] : null;
       var cls = 'cal-cell' + (e ? ' has' : '') + (total >= 3 ? ' act3' : total ? ' act1' : '') + (e ? ' k-' + KINDS.filter(function (k) { return counts[k]; })[0] : '')
         + (per ? ' per' + (per.span.first ? ' pf' : '') + (per.span.last ? ' pl' : '') : '') + (c.ts === todayTs ? ' today' : '') + (c.ts === ui.selDay ? ' sel' : '');
@@ -4489,7 +4921,8 @@ window.SUIVI_IMG = {
       var items = map[ui.selDay] ? map[ui.selDay].items : [];
       if (items.length) items.forEach(function (x) { panel.appendChild(entryRow(x.kind, x.it, x.span)); });
       else panel.appendChild(h('div', { class: 'empty', text: 'Rien de noté ce jour-là.' }));
-      if (ui.selDay <= todayTs) {
+      if (ui.selDay <= todayTs || data.settings.futureEntries !== false) {
+        if (ui.selDay > todayTs) panel.appendChild(h('p', { class: 'small muted', text: 'Jour à venir : ce que tu ajoutes ici est prévu, et je te le rappellerai pour confirmer.' }));
         panel.appendChild(h('div', { class: 'addrow' }, KINDS.map(function (k) {
           return h('button', {
             class: 'chip', type: 'button',
@@ -4507,7 +4940,7 @@ window.SUIVI_IMG = {
   /* ---------- Graphiques de l'analyse ---------- */
 
   var DAY_LET = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
-  var KIND_VAR = { symptom: 'var(--sym)', medication: 'var(--med)', treatment: 'var(--chg)', pharmacy: 'var(--pha)', note: 'var(--note)' };
+  var KIND_VAR = { symptom: 'var(--sym)', medication: 'var(--med)', treatment: 'var(--chg)', diagnosis: 'var(--dia)', pharmacy: 'var(--pha)', note: 'var(--note)' };
 
   function chartCard(title, sub) {
     var c = h('div', { class: 'card chart' }, h('h3', { text: title }));
@@ -4638,7 +5071,7 @@ window.SUIVI_IMG = {
     overviewCharts(frag);
     causesSection(frag);
     frag.appendChild(h('h2', { class: 'sec', text: 'Symptômes après une prise' }));
-    frag.appendChild(h('p', { class: 'muted', text: 'Pour chaque médicament pris occasionnellement, voici quels symptômes apparaissent dans les heures qui suivent, comparé à ce qui arrive d’habitude.' }));
+    frag.appendChild(h('p', { class: 'muted', text: 'Pour chaque médicament pris (traitement de fond validé avec « Fait » ou dit dans le chat, et prises « si besoin »), voici quels symptômes apparaissent dans les heures qui suivent la prise, à l’heure réelle où tu l’as prise, comparé à ce qui arrive d’habitude.' }));
 
     frag.appendChild(h('div', { class: 'small muted', style: 'margin:0 0 6px', text: 'Durée observée après chaque prise :' }));
     frag.appendChild(h('div', { class: 'segmented' }, [2, 6, 12, 24].map(function (n) {
@@ -4656,7 +5089,7 @@ window.SUIVI_IMG = {
     res.forEach(function (r) {
       var card = h('div', { class: 'card' });
       card.appendChild(h('div', { class: 'med-head' },
-        h('h3', { text: r.med }),
+        h('h3', { text: r.med + (r.daily ? ' · traitement de fond' : '') }),
         h('span', { class: 'small muted', text: r.total + (r.total > 1 ? ' prises' : ' prise') })));
       card.appendChild(h('div', { class: 'small muted', text: 'Environ ' + (Math.round(r.perWeek * 10) / 10).toLocaleString('fr-FR') + ' fois par semaine · dernière prise ' + fmtDateTime(r.last) }));
 
@@ -4809,6 +5242,21 @@ window.SUIVI_IMG = {
 
     frag.appendChild(notifCheckCard());
 
+    /* Saisies à l'avance */
+    var st = data.settings;
+    frag.appendChild(h('div', { class: 'card' },
+      h('h2', { text: 'Saisies à l’avance' }),
+      h('p', { class: 'small muted', text: 'Tu peux noter une saisie à une date future (rendez-vous, passage à la pharmacie, médicament à prendre…). Elle ne compte nulle part tant qu’elle n’est pas confirmée.' }),
+      switchRow('Autoriser les dates dans le futur', st.futureEntries !== false, function (v) { st.futureEntries = v; save(); render(); },
+        'Désactivé : comme avant, une saisie ne peut pas être dans le futur. Les saisies déjà prévues restent.'),
+      switchRow('Notification de confirmation', st.confirmPlanned !== false, function (v) { st.confirmPlanned = v; if (!v) autoConfirmPlanned(); save(); render(); },
+        'Le moment venu : notification avec « Fait » (confirme la saisie), « Rappel » (la décale) ou « Annuler ». Désactivé : la saisie compte toute seule à son heure, sans rien demander.'),
+      h('button', { class: 'btn small', type: 'button', text: 'Tester la notification', onclick: function () {
+        var n = L.plannedNotice({ id: 'exemple', kind: 'note', name: 'Rendez-vous chez le médecin', text: 'exemple', ts: Date.now() });
+        n.extra.key = 'plan-test:' + Date.now();
+        showNotification(n);
+      } })));
+
     frag.appendChild(h('div', { class: 'card' },
       h('h2', { text: 'IA gratuite (Google Gemini)' }),
       h('p', { class: 'small muted', text: 'Pour obtenir ta clé gratuite : ouvre aistudio.google.com/apikey dans ton navigateur, connecte-toi avec ton compte Google, appuie sur « Créer une clé API », copie-la et colle-la ci-dessous. Elle reste uniquement sur ce téléphone.' }),
@@ -4905,7 +5353,7 @@ window.SUIVI_IMG = {
       h('button', {
         class: 'btn danger block', type: 'button', text: 'Effacer toutes mes données', onclick: function () {
           if (!window.confirm('Effacer définitivement toutes les entrées de ce téléphone ? Pense à copier ta sauvegarde avant.')) return;
-          data.taken = []; data.symptoms = []; data.meds = []; data.changes = []; data.pharmacy = []; data.notes = []; data.diseases = []; data.drugs = []; data.oldDrugs = []; data.medInfo = {}; data.causes = {};
+          data.taken = []; data.symptoms = []; data.meds = []; data.changes = []; data.diagnoses = []; data.pharmacy = []; data.notes = []; data.planned = []; data.diseases = []; data.drugs = []; data.oldDrugs = []; data.medInfo = {}; data.causes = {};
           save();
           render();
           toast('Données effacées.');
@@ -5081,6 +5529,14 @@ window.SUIVI_IMG = {
   }
 
   function handleNotifAction(actionId, extra) {
+    if (extra && extra.kind === 'planned') {
+      var it = plannedById(extra.id);
+      if (!it) { toast('Cette saisie a déjà été confirmée ou supprimée.'); return; }
+      if (actionId === 'fait') { removeSheet(); confirmPlanned(it); render(); }
+      else if (actionId === 'rappel') openPlannedSnooze(it);
+      else if (actionId === 'annuler') { removeSheet(); cancelPlanned(it, false); }
+      return;
+    }
     if (extra && extra.kind === 'expiry') {
       if (actionId === 'fait') { removeSheet(); discardExpired(extra); go('treatments'); }
       else if (actionId === 'demain') expiryTomorrow(extra);
@@ -5239,6 +5695,14 @@ window.SUIVI_IMG = {
     };
   }
 
+  /* Diagnostic noté (calendrier ou chat) : la maladie est ajoutée dans l'onglet Maladies */
+  function applyDiag(dg) {
+    var r = L.applyDiagnosis(data, dg);
+    if (r.action === 'added') return r.disease.name + ' ajoutée dans Maladies.';
+    if (r.action === 'dated') return 'Date de diagnostic de ' + r.disease.name + ' mise à jour.';
+    return '';
+  }
+
   /* Changement de traitement noté (calendrier ou chat) : reporté dans l'onglet Traitements,
      seulement si c'est le changement le plus récent pour ce médicament (une saisie d'un souvenir ancien ne modifie rien) */
   function applyChange(ch) {
@@ -5256,7 +5720,7 @@ window.SUIVI_IMG = {
     if (!d) { toast('Ce texte n’est pas une sauvegarde valide.'); return; }
     if (r.cut) {
       var parts = [];
-      [['taken', 'prise(s) validée(s)'], ['symptoms', 'symptôme(s)'], ['meds', 'prise(s) si besoin'], ['changes', 'changement(s) de traitement'], ['pharmacy', 'passage(s) à la pharmacie'], ['notes', 'note(s)'], ['diseases', 'maladie(s)'], ['drugs', 'traitement(s)']].forEach(function (k) {
+      [['taken', 'prise(s) validée(s)'], ['symptoms', 'symptôme(s)'], ['meds', 'prise(s) si besoin'], ['changes', 'changement(s) de traitement'], ['diagnoses', 'diagnostic(s)'], ['pharmacy', 'passage(s) à la pharmacie'], ['notes', 'note(s)'], ['planned', 'saisie(s) prévue(s)'], ['diseases', 'maladie(s)'], ['drugs', 'traitement(s)']].forEach(function (k) {
         if (d[k[0]].length) parts.push(d[k[0]].length + ' ' + k[1]);
       });
       var msg = 'Cette sauvegarde est incomplète : elle a été coupée (' + r.totalChars.toLocaleString('fr-FR') + ' caractères), sans doute par l’appli où elle a été collée.\n\n' +
@@ -5264,11 +5728,12 @@ window.SUIVI_IMG = {
       if (!window.confirm(msg)) return;
     }
     var added = 0;
-    ['symptoms', 'meds', 'changes', 'pharmacy', 'notes', 'diseases', 'drugs', 'oldDrugs', 'taken'].forEach(function (k) {
+    ['symptoms', 'meds', 'changes', 'diagnoses', 'pharmacy', 'notes', 'planned', 'diseases', 'drugs', 'oldDrugs', 'taken'].forEach(function (k) {
       var have = {};
       data[k].forEach(function (x) { have[x.id] = 1; });
       d[k].forEach(function (x) { if (!have[x.id]) { data[k].push(x); added++; } });
     });
+    L.syncDiagnoses(data, Date.now());
     save();
     toast(added + ' entrée(s) ajoutée(s).' + (r.cut ? ' (sauvegarde incomplète)' : ''));
     var box = document.getElementById('s-import'); if (box) box.value = '';
@@ -5433,7 +5898,7 @@ window.SUIVI_IMG = {
     var body = h('div', null,
       field('Nom de la maladie', name),
       art.el,
-      field('Date du diagnostic (facultatif)', date),
+      field('Date du diagnostic (facultatif)', date, 'Elle apparaît aussi dans le calendrier (saisie « Diagnostic » en rose), et inversement.'),
       field('Symptômes principaux (facultatif)', sym.el),
       aiBtn, suggest,
       h('div', { style: 'height:12px' }),
@@ -5457,15 +5922,19 @@ window.SUIVI_IMG = {
               if (ex) { if (ex.diseaseIds.indexOf(id) < 0) ex.diseaseIds.push(id); }
               else data.drugs.push(L.newDrug({ name: p.name, action: p.action, diseaseIds: [id] }));
             });
-            if (save()) toast(editing ? 'Modifiée.' : 'Maladie ajoutée.');
+            var dz = editing ? item : vals;
+            var cal = L.diseaseToCalendar(data, dz, Date.now());
+            var calTxt = cal === 'added' ? ' Diagnostic ajouté au calendrier.' : cal === 'moved' ? ' Diagnostic mis à jour dans le calendrier.' : cal === 'removed' ? ' Diagnostic retiré du calendrier.' : '';
+            if (save()) toast((editing ? 'Modifiée.' : 'Maladie ajoutée.') + calTxt);
             closeSheet(); render();
           }
         })));
     if (editing) {
       body.appendChild(h('button', {
         class: 'btn danger block', type: 'button', style: 'margin-top:10px', text: 'Supprimer cette maladie', onclick: function () {
-          if (!window.confirm('Supprimer cette maladie ? Tes traitements ne sont pas supprimés.')) return;
+          if (!window.confirm('Supprimer cette maladie ? Tes traitements ne sont pas supprimés. Son diagnostic est retiré du calendrier.')) return;
           data.diseases.splice(data.diseases.indexOf(item), 1);
+          L.diseaseRemoved(data, item);
           data.drugs.forEach(function (d) { var i = d.diseaseIds.indexOf(id); if (i >= 0) d.diseaseIds.splice(i, 1); });
           save(); closeSheet(); render(); toast('Supprimée.');
         }
@@ -6065,7 +6534,7 @@ window.SUIVI_IMG = {
     L.updateCauses(data, Date.now(), data.settings.windowHours || 6);
     var keys = Object.keys(data.causes).sort(function (a, b) { return data.causes[b].count - data.causes[a].count; });
     frag.appendChild(h('h2', { class: 'sec', text: 'Causes possibles par symptôme' }));
-    frag.appendChild(h('p', { class: 'muted', text: 'Pour chaque symptôme noté, les pistes trouvées dans tes maladies et tes médicaments. Elles sont mises à jour automatiquement et conservées ici.' }));
+    frag.appendChild(h('p', { class: 'muted', text: 'Pour chaque symptôme noté, les pistes trouvées dans tes maladies et tes médicaments, y compris ceux de ton traitement de fond pris dans les heures avant (à l’heure réelle de la prise). Des médicaments pris en même temps ont les mêmes chiffres : le carnet ne peut pas dire lequel des deux est en cause. Ce sont des pistes, pas un diagnostic.' }));
     if (!keys.length) frag.appendChild(emptyCard('symptom', 'Note un symptôme : ses causes possibles apparaîtront ici.'));
     keys.forEach(function (k) {
       var c = data.causes[k];
@@ -6129,6 +6598,7 @@ window.SUIVI_IMG = {
   }
 
   function render() {
+    if (autoConfirmPlanned()) save();
     var view = document.getElementById('view');
     var scroll = window.scrollY;
     view.textContent = '';

@@ -984,3 +984,26 @@ input[type="search"] { width: 100%; box-sizing: border-box; padding: 12px 14px; 
 .ab-btn:active { transform: scale(.98); }
 @media (prefers-reduced-motion: reduce) { .ab-title::before { animation: none; } }
 @media (prefers-color-scheme: light) { :root:not([data-ambiance="nuit"]) .ab-title { color: #b0123a; } :root:not([data-ambiance="nuit"]) .ab-btn.main { color: #7a0a26; } }
+
+/* ================= Diagnostic (rose) ================= */
+:root { --dia: #d63d93; --dia-soft: #fbe2f0; --dia-ink: #a3226d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dia: #ff7ac8; --dia-soft: #3d1733; --dia-ink: #ff9fd6; } }
+:root[data-theme="dark"] { --dia: #ff7ac8; --dia-soft: #3d1733; --dia-ink: #ff9fd6; }
+:root[data-ambiance="nuit"] { --dia: #ffa3e4; --dia-soft: #3e1640; --dia-ink: #ffc2ee; }
+.dot.diagnosis { background: var(--dia); }
+.badge.diagnosis { background: var(--dia-soft); color: var(--dia-ink); }
+.entry .bar-kind.diagnosis { background: var(--dia); }
+.cal-dots i.diagnosis { background: var(--dia); }
+.ico.kind.diagnosis { background: var(--dia-soft); color: var(--dia-ink); }
+.cal-cell.k-diagnosis { background: color-mix(in srgb, var(--dia) 20%, var(--card)); }
+.legend .ico.glyph.diagnosis { background: var(--dia-soft); color: var(--dia-ink); }
+.chip .ico.glyph.diagnosis { background: var(--dia-soft); color: var(--dia-ink); }
+[data-ambiance="nuit"] .cal-dots i.diagnosis { color: var(--dia); }
+[data-ambiance="nuit"] .cal-cell.k-diagnosis { background: color-mix(in srgb, var(--dia) 16%, #080d2a); border-color: color-mix(in srgb, var(--dia) 40%, transparent); }
+
+/* Saisies prévues à l'avance */
+.entry.planned { border-style: dashed; opacity: .9; }
+.entry.planned .kind { color: var(--accent); }
+.badge.planned { margin-left: 6px; background: var(--accent-soft-0, rgba(109,125,255,.2)); color: var(--accent); }
+.plan-actions { margin-top: 12px; }
+.plan-actions .btn { flex: 1; }

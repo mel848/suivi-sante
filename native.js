@@ -41,7 +41,8 @@
         });
         jobs.push(LN.registerActionTypes({ types: [
           { id: 'PRISE', actions: [{ id: 'fait', title: 'Fait' }, { id: 'reporter', title: 'Reporter' }] },
-          { id: 'PERIME', actions: [{ id: 'fait', title: 'Fait' }, { id: 'demain', title: 'Rappel demain' }] }
+          { id: 'PERIME', actions: [{ id: 'fait', title: 'Fait' }, { id: 'demain', title: 'Rappel demain' }] },
+          { id: 'PREVU', actions: [{ id: 'fait', title: 'Fait' }, { id: 'rappel', title: 'Rappel' }, { id: 'annuler', title: 'Annuler' }] }
         ] }));
         return Promise.all(jobs.map(function (j) { return Promise.resolve(j).catch(function (e) { note(e); }); }));
       }).catch(function (e) { note(e); });
@@ -56,6 +57,7 @@
       return body.split(' · ').map(function (p) { return '• ' + p; }).join('\n') +
         '\n\nÀ rapporter à la pharmacie. Appuie sur « Fait » une fois jetés, ou sur « Rappel demain ».';
     }
+    if (n.kind === 'planned') return body + '\n\n« Fait » pour confirmer, « Rappel » pour décaler, ou « Annuler ».';
     if (n.kind !== 'slot') return body;
     var parts = body.split(' · ');
     var isList = parts.length > 1 || /\d/.test(body);
@@ -64,13 +66,15 @@
   }
 
   function build(n, id, at) {
-    var slot = n.kind === 'slot', exp = n.kind === 'expiry';
+    var slot = n.kind === 'slot', exp = n.kind === 'expiry', plan = n.kind === 'planned';
     var o = {
-      id: id, title: slot ? '🧬 ' + String(n.title || '').toUpperCase() : exp ? '🗑️ ' + String(n.title || '').toUpperCase() : n.title, body: n.body, channelId: channelFor(n.mode, n.sound),
+      id: id, title: slot ? '🧬 ' + String(n.title || '').toUpperCase() : exp ? '🗑️ ' + String(n.title || '').toUpperCase() : plan ? '📅 ' + String(n.title || '').toUpperCase() : n.title, body: n.body, channelId: channelFor(n.mode, n.sound),
       smallIcon: 'ic_stat_pill', iconColor: '#6d7dff',
       schedule: { at: new Date(at), allowWhileIdle: true }
     };
-    if (slot || exp) { o.largeBody = bigText(n); o.summaryText = 'Suivi Santé'; }
+    if (slot || exp || plan) { o.largeBody = bigText(n); o.summaryText = 'Suivi Santé'; }
+    /* Saisie prévue : même format que les prises, avec « Fait », « Rappel » et « Annuler » */
+    if (plan && n.extra) { o.actionTypeId = 'PREVU'; o.extra = n.extra; if (n.sticky !== false) { o.ongoing = true; o.autoCancel = false; } }
     /* texte long : affiché en entier quand on déplie la notification */
     else if (String(n.body || '').length > 40) { o.largeBody = n.body; o.summaryText = 'Suivi Santé'; }
     /* Médicaments périmés : même format que les prises, avec « Fait » et « Rappel demain » */
@@ -102,8 +106,15 @@
   function idsForKey(key) {
     return baseIdsForKey(key).concat(testIds[key] || []);
   }
+  /* Saisies prévues : 800000 + n° tiré de l'identifiant de la saisie */
+  function planId(id) {
+    var h = 0, t = String(id || '');
+    for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 90000;
+    return 800000 + h;
+  }
   function baseIdsForKey(key) {
     var p = String(key || '').split(':');
+    if (p[0] === 'plan') return [{ id: planId(p.slice(1).join(':')) }];
     if (p[0] === 'expiry') { var e = expiryId(p[1]); return e == null ? [] : [{ id: e }]; }
     var base = slotBase(p[0], p[1]), out = [];
     if (base == null) return out;
@@ -134,7 +145,7 @@
       var extra = ev && ev.notification && ev.notification.extra;
       if (!extra || ev.actionId === 'tap') return;
       /* « Fait » ou « Reporter » sur l'une : on enlève tout de suite les autres notifications de la même prise */
-      if (extra.key && (ev.actionId === 'fait' || ev.actionId === 'demain')) cancelByKey(extra.key).catch(function () { /* sans importance */ });
+      if (extra.key && (ev.actionId === 'fait' || ev.actionId === 'demain' || ev.actionId === 'annuler')) cancelByKey(extra.key).catch(function () { /* sans importance */ });
       else if (extra.key && LN.removeDeliveredNotifications) Promise.resolve(LN.removeDeliveredNotifications({ notifications: idsForKey(extra.key) })).catch(function () { /* sans importance */ });
       if (window.__suiviNotifAction) window.__suiviNotifAction(ev.actionId, extra);
       else (window.__suiviPending = window.__suiviPending || []).push({ actionId: ev.actionId, extra: extra });
@@ -174,7 +185,7 @@
         }).then(function () {
           var out = [], ph = 600000, now = Date.now();
           (list || []).forEach(function (n) {
-            var base = n.kind === 'slot' && n.extra ? slotBase(n.extra.slot, n.extra.day) : n.kind === 'expiry' && n.extra ? expiryId(n.extra.day) : null;
+            var base = n.kind === 'slot' && n.extra ? slotBase(n.extra.slot, n.extra.day) : n.kind === 'expiry' && n.extra ? expiryId(n.extra.day) : n.kind === 'planned' && n.extra ? planId(n.extra.id) : null;
             var reps = Array.isArray(n.repeats) ? n.repeats : (n.repeat ? [n.repeat] : []);
             var times = [n.ts].concat(reps.slice(0, SNOOZE_IDX - 1).map(function (m) { return n.ts + m * 60000; }));
             times.forEach(function (at, i) {

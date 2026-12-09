@@ -410,4 +410,88 @@ t('sauvegarde coupée : on récupère ce qui est complet', function () {
   assert.strictEqual(L.repairTruncatedJson('bonjour'), null);
 });
 
+t('symptôme : les prises du traitement de fond (heure réelle) sont des pistes', function () {
+  var D = L.emptyData();
+  D.drugs = [L.newDrug({ name: 'Arava', strength: '20 mg', slots: ['morning'], steps: [{ until: '', doses: { morning: 1 } }] }),
+             L.newDrug({ name: 'L-thyroxin', strength: '75 µg', slots: ['morning'], steps: [{ until: '', doses: { morning: 1 } }] }),
+             L.newDrug({ name: 'Slinda', strength: '4 mg', slots: ['evening'], steps: [{ until: '', doses: { evening: 1 } }] })];
+  var d0 = L.startOfDay(day(-1));
+  L.markTaken(D, 'morning', d0, d0 + 8 * 3600000 + 2 * 60000);   /* 08:02 */
+  L.markTaken(D, 'evening', d0, d0 + 20 * 3600000);              /* 20:00 */
+  D.symptoms.push({ id: 's', name: 'Maux de tête', ts: d0 + 14 * 3600000 });  /* 14:00 */
+  var ev = L.intakeEvents(D);
+  assert.strictEqual(ev.filter(function (e) { return e.daily; }).length, 3);
+  var c = L.causesFor(D, 'Maux de tête', now, L.analyze(D, 6, now), 6);
+  var labels = c.map(function (x) { return x.label; });
+  assert(labels.indexOf('Arava 20 mg') >= 0 && labels.indexOf('L-thyroxin 75 µg') >= 0, labels);
+  assert(labels.indexOf('Slinda 4 mg') < 0); /* pris après */
+  assert(/08:02/.test(c[0].why) && /14:00/.test(c[0].why));
+  /* hors fenêtre de 6 h : plus une piste */
+  D.symptoms[0].ts = d0 + 15 * 3600000;
+  assert.strictEqual(L.causesFor(D, 'Maux de tête', now, null, 6).length, 0);
+});
+
+t('chat : « à 8h02 j’ai pris Arava et L-thyroxine » valide la prise du matin à 8 h 02', function () {
+  var D = L.emptyData();
+  D.drugs = [L.newDrug({ name: 'Arava', slots: ['morning'], steps: [{ until: '', doses: { morning: 1 } }] }),
+             L.newDrug({ name: 'L-thyroxin', slots: ['morning'], steps: [{ until: '', doses: { morning: 1 } }] })];
+  var t802 = L.startOfDay(now) + 8 * 3600000 + 120000;
+  var r = L.dailyFromReported(D, [{ name: 'arava', ts: t802 }, { name: 'L-Thyroxine', ts: t802 }, { name: 'Doliprane', ts: t802 }]);
+  assert.strictEqual(r.slots.length, 1); assert.strictEqual(r.slots[0].ts, t802); assert.deepStrictEqual(r.rest, [2]);
+  /* un seul des deux : on ne valide pas toute la prise */
+  assert.strictEqual(L.dailyFromReported(D, [{ name: 'Arava', ts: t802 }]).slots.length, 0);
+});
+
+t('diagnostic : calendrier et maladies synchronisés dans les deux sens', function () {
+  var D = L.emptyData();
+  /* saisie -> maladie */
+  var e = { id: 'g1', name: 'Fibromyalgie', ts: day(-10), note: '' };
+  D.diagnoses.push(e);
+  assert.strictEqual(L.applyDiagnosis(D, e).action, 'added');
+  assert.strictEqual(D.diseases[0].diagnosed, L.ymd(day(-10)));
+  /* saisie déplacée -> date de la maladie changée */
+  e.ts = day(-12); L.applyDiagnosis(D, e);
+  assert.strictEqual(D.diseases[0].diagnosed, L.ymd(day(-12)));
+  /* maladie : date changée -> saisie déplacée */
+  D.diseases[0].diagnosed = L.ymd(day(-20));
+  assert.strictEqual(L.diseaseToCalendar(D, D.diseases[0], now), 'moved');
+  assert.strictEqual(L.startOfDay(D.diagnoses[0].ts), L.startOfDay(day(-20)));
+  /* maladie : date effacée -> saisie retirée */
+  D.diseases[0].diagnosed = '';
+  assert.strictEqual(L.diseaseToCalendar(D, D.diseases[0], now), 'removed');
+  assert.strictEqual(D.diagnoses.length, 0);
+  /* nouvelle maladie avec date -> saisie créée */
+  var m = { id: 'm2', name: 'Asthme', diagnosed: '2020-05-04', symptoms: [] };
+  D.diseases.push(m);
+  assert.strictEqual(L.diseaseToCalendar(D, m, now), 'added');
+  var g = D.diagnoses[0];
+  assert.strictEqual(L.ymd(g.ts), '2020-05-04'); assert.strictEqual(g.diseaseId, 'm2');
+  /* saisie supprimée -> date effacée */
+  D.diagnoses = []; L.diagnosisRemoved(D, g);
+  assert.strictEqual(m.diagnosed, '');
+  /* démarrage : maladies déjà datées -> saisies créées */
+  var E = L.emptyData(); E.diseases.push({ id: 'x', name: 'Migraine', diagnosed: '2019-03-14', symptoms: [] });
+  assert(L.syncDiagnoses(E, now)); assert.strictEqual(E.diagnoses.length, 1);
+  assert(!L.syncDiagnoses(E, now));
+});
+
+t('saisies prévues : rappel le moment venu, rien ne compte avant', function () {
+  var D = L.emptyData();
+  D.drugs = [L.newDrug({ name: 'Doliprane', strength: '1 g', stock: { count: 10, asOf: day(-1) } })];
+  D.planned.push({ id: 'p1', kind: 'medication', name: 'Doliprane', ts: now + 3600000, dose: '1 g' });
+  D.planned.push({ id: 'p2', kind: 'note', name: 'Rendez-vous', ts: now - 60000, text: 'neuro' });
+  var n = L.upcomingNotifications(D, now, 2).filter(function (x) { return x.kind === 'planned'; });
+  assert.strictEqual(n.length, 1); assert.strictEqual(n[0].extra.key, 'plan:p1'); assert.strictEqual(n[0].title, 'Médicament à prendre');
+  assert.strictEqual(L.stockAt(D.drugs[0], now + 7200000, D), 10); /* pas encore confirmée */
+  assert.strictEqual(L.plannedDue(D, now).length, 1);
+  var byDay = L.entriesByDay(D);
+  assert(byDay[L.startOfDay(now)].items.some(function (x) { return x.planned; }));
+  D.settings.confirmPlanned = false;
+  assert.strictEqual(L.upcomingNotifications(D, now, 2).filter(function (x) { return x.kind === 'planned'; }).length, 0);
+  /* chat : date future acceptée seulement si autorisé */
+  var raw = JSON.stringify({ reply: 'ok', events: [{ type: 'note', name: 'RDV', when: L.toLocalInput(now + 2 * 86400000) }] });
+  assert(L.parseChatResponse(raw, now, true).events[0].ts > now);
+  assert(L.parseChatResponse(raw, now, false).events[0].ts === now);
+});
+
 console.log(n + ' groupes de tests réussis');
