@@ -541,4 +541,22 @@ t('sauvegarde en plusieurs parties : rien ne se perd', function () {
   assert(/"slots"/.test(parts[0]) && /07:45/.test(parts[0]));
 });
 
+t('causes : symptômes connus des maladies, pourcentages, péremptions', function () {
+  var D = L.emptyData();
+  D.diseases.push({ id: 'f', name: 'Fibromyalgie', symptoms: [] }, { id: 'h', name: 'Hypothyroïdie d’Hashimoto', symptoms: ['Fatigue'] }, { id: 'e', name: 'Endométriose', symptoms: [] });
+  D.symptoms.push({ id: 's', name: 'Mal aux jambes', ts: day(-1) });
+  var c = L.causesFor(D, 'Mal aux jambes', now, null, 6);
+  assert(c.some(function (x) { return x.label === 'Fibromyalgie'; }));
+  assert(c.every(function (x) { return x.pct > 0 && x.pct < 100; }));
+  var f = L.causesFor(D, 'Fatigue', now, null, 6);
+  assert.strictEqual(f[0].label, 'Hypothyroïdie d’Hashimoto'); /* indiqué par toi + connu : en premier */
+  assert(f[0].pct >= f[f.length - 1].pct);
+  assert(!L.knownDiseaseSymptom('Fibromyalgie', 'Saignement du nez'));
+  D.drugs.push(L.newDrug({ name: 'Célébrex', stock: { asOf: day(-1), lots: [{ strength: '100 mg', count: 3, expiry: '2028-05' }, { strength: '100 mg', count: 2, expiry: '2027-04' }] } }));
+  var o = L.expiryOverview(D, now);
+  assert.strictEqual(o[0].lot.expiry, '2027-04');
+  assert(/mois|an/.test(L.untilText(o[0].days)));
+  assert.strictEqual(L.untilText(-3), 'périmé depuis 3 jours');
+});
+
 console.log(n + ' groupes de tests réussis');

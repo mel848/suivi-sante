@@ -96,3 +96,7 @@ je corrigerai.
 3. Sur le téléphone, supprime d'abord les anciens `suivi-sante.apk` de Mes fichiers > Téléchargements,
    puis télécharge et installe la nouvelle APK **par-dessus** (sans désinstaller : tes données restent).
 4. Ouvre l'appli, va en bas des Réglages : le même numéro (« Version n° NN ») doit s'afficher.
+
+## Son des rappels en vibreur / muet (décembre)
+Trois nouveaux fichiers à mettre à la racine du dépôt : `SonRappel.java`, `SonRappelPlugin.java`, `MainActivity.java`.
+Ils sont copiés dans le projet Android par `.github/workflows/build-apk.yml` (à remplacer aussi).

@@ -14,6 +14,42 @@
   try { LN = C.registerPlugin ? C.registerPlugin('LocalNotifications') : (C.Plugins && C.Plugins.LocalNotifications); } catch (e) { info.err = String(e && e.message || e); }
   if (!LN) { if (!info.err) info.err = 'plugin LocalNotifications introuvable'; return; }
 
+  /* Module maison « SonRappel » (présent dans l'APK à partir de cette version) : son des rappels en mode vibreur / muet */
+  var SR = null;
+  /* uniquement s'il est vraiment présent : sinon les rappels resteraient sur le canal muet */
+  try { if (C.isPluginAvailable && C.isPluginAvailable('SonRappel')) SR = C.registerPlugin ? C.registerPlugin('SonRappel') : (C.Plugins && C.Plugins.SonRappel); } catch (e) { SR = null; }
+  info.sonRappel = !!SR;
+  var ringSent = '';
+  function ringPrefs() {
+    var r = window.__suiviRing ? window.__suiviRing() : null;
+    return { vibreur: r && r.vibreur || 'vibrate', muet: r && r.muet || 'none' };
+  }
+  /* Réglages par défaut (vibreur = vibre, muet = rien) : le téléphone gère seul, exactement comme avant */
+  function managed() { var r = ringPrefs(); return !!SR && (r.vibreur !== 'vibrate' || r.muet !== 'none'); }
+  function syncRing() {
+    if (!SR) return Promise.resolve();
+    var r = ringPrefs(), k = r.vibreur + '|' + r.muet;
+    if (k === ringSent) return Promise.resolve();
+    return Promise.resolve(SR.setPrefs(r)).then(function () { ringSent = k; }).catch(function (e) { note(e); });
+  }
+  /* Rappels avec son gérés par SonRappel : on garde l'heure et le son de chacun */
+  function ringItems(list, keep) {
+    return list.filter(function (o) { return o.__ring; }).map(function (o) {
+      var it = { id: o.id, at: new Date(o.schedule.at).getTime(), sound: o.__ring, keep: !!keep };
+      delete o.__ring;
+      return it;
+    });
+  }
+  function ringSchedule(list, replace, keep) {
+    var items = ringItems(list, keep);
+    if (!SR || (!replace && !items.length)) return Promise.resolve(true);
+    return syncRing().then(function () { return SR.schedule({ items: items, replace: !!replace }); })
+      .then(function () { return true; }, function (e) {
+        /* le module ne répond pas : on revient aux canaux habituels (le téléphone gère le son comme avant) */
+        note(e); SR = null; info.sonRappel = false; return false;
+      });
+  }
+
   var SOUNDS = ['carillon', 'doux', 'cloche', 'digital', 'radar'];
   var LABEL = { carillon: 'Carillon', doux: 'Doux', cloche: 'Cloche', digital: 'Digital', radar: 'Radar' };
   var ready = null;
@@ -68,10 +104,11 @@
   function build(n, id, at) {
     var slot = n.kind === 'slot', exp = n.kind === 'expiry', plan = n.kind === 'planned';
     var o = {
-      id: id, title: slot ? '🧬 ' + String(n.title || '').toUpperCase() : exp ? '🗑️ ' + String(n.title || '').toUpperCase() : plan ? '📅 ' + String(n.title || '').toUpperCase() : n.title, body: n.body, channelId: channelFor(n.mode, n.sound),
+      id: id, title: slot ? '🧬 ' + String(n.title || '').toUpperCase() : exp ? '🗑️ ' + String(n.title || '').toUpperCase() : plan ? '📅 ' + String(n.title || '').toUpperCase() : n.title, body: n.body, channelId: managed() && n.mode === 'sound' ? 'v3_silencieux' : channelFor(n.mode, n.sound),
       smallIcon: 'ic_stat_pill', iconColor: '#6d7dff',
       schedule: { at: new Date(at), allowWhileIdle: true }
     };
+    if (managed() && n.mode === 'sound') o.__ring = SOUNDS.indexOf(n.sound) >= 0 ? n.sound : 'carillon';
     if (slot || exp || plan) { o.largeBody = bigText(n); o.summaryText = 'Suivi Santé'; }
     /* Saisie prévue : même format que les prises, avec « Fait », « Rappel » et « Annuler » */
     if (plan && n.extra) { o.actionTypeId = 'PREVU'; o.extra = n.extra; if (n.sticky !== false) { o.ongoing = true; o.autoCancel = false; } }
@@ -133,6 +170,7 @@
     return extra.then(function (old) {
       var all = ids.concat(old);
       if (!all.length) return null;
+      if (SR) Promise.resolve(SR.cancel({ ids: all.map(function (x) { return x.id; }) })).catch(function () { /* sans importance */ });
       return Promise.resolve(LN.cancel({ notifications: all })).catch(function (e) { note(e); }).then(function () {
         return LN.removeDeliveredNotifications ? LN.removeDeliveredNotifications({ notifications: all }) : null;
       }).catch(function (e) { note(e); });
@@ -177,21 +215,23 @@
     /* Programme les prochaines notifications (remplace les précédentes) */
     schedule: function (list) {
       var run = function () {
-        return setup().then(function () {
+        return setup().then(syncRing).then(function () {
           return LN.getPending().then(function (p) {
             /* les rappels « reportés » restent en place : ils ne font pas partie de la programmation normale */
             var pend = ((p && p.notifications) || []).filter(function (x) { return !(x.extra && x.extra.snooze); });
             return pend.length ? LN.cancel({ notifications: pend.map(function (x) { return { id: x.id }; }) }) : null;
           }).catch(function (e) { note(e); });
         }).then(function () {
-          var out = [], ph = 600000, now = Date.now();
+          var out = [], ph = 600000, now = Date.now(), srcOf = {};
           (list || []).forEach(function (n) {
             var base = n.kind === 'slot' && n.extra ? slotBase(n.extra.slot, n.extra.day) : n.kind === 'expiry' && n.extra ? expiryId(n.extra.day) : n.kind === 'planned' && n.extra ? planId(n.extra.id) : null;
             var reps = Array.isArray(n.repeats) ? n.repeats : (n.repeat ? [n.repeat] : []);
             var times = [n.ts].concat(reps.slice(0, SNOOZE_IDX - 1).map(function (m) { return n.ts + m * 60000; }));
             times.forEach(function (at, i) {
               if (at <= now + 2000) return; /* déjà passé */
-              out.push(build(n, base != null ? base + i : ph++, at));
+              var nid = base != null ? base + i : ph++;
+              srcOf[nid] = n;
+              out.push(build(n, nid, at));
             });
           });
           /* rappels « collants » des jours passés restés affichés : on les retire (la journée est finie) */
@@ -202,7 +242,15 @@
           }
           if (LN.removeDeliveredNotifications) Promise.resolve(LN.removeDeliveredNotifications({ notifications: stale })).catch(function () { /* sans importance */ });
           out.sort(function (a, b) { return a.schedule.at - b.schedule.at; });
-          return out.length ? LN.schedule({ notifications: out.slice(0, 200) }) : null;
+          out = out.slice(0, 200);
+          var keepOut = out.map(function (o) { return { id: o.id, at: o.schedule.at }; });
+          return ringSchedule(out, true, false).then(function (ok) {
+            if (!ok) out = out.map(function (o, i) {
+              var src = srcOf[o.id];
+              return src ? build(src, o.id, keepOut[i].at) : o;
+            });
+            return out.length ? LN.schedule({ notifications: out }) : null;
+          });
         }).then(function () { lastErr = ''; }).catch(function (e) { note(e); });
       };
       queue = queue.then(run, run);
@@ -213,7 +261,9 @@
       var at = Date.now() + minutes * 60000;
       setup().then(function () { return cancelByKey(extra.key); }).then(function () {
         var base = slotBase(extra.slot, extra.day);
-        return LN.schedule({ notifications: [build({ kind: 'slot', title: extra.title, body: extra.body, mode: extra.mode, sound: extra.sound, sticky: extra.sticky, extra: Object.assign({}, extra, { snooze: true }) }, base != null ? base + SNOOZE_IDX : 998000 + Math.floor(Math.random() * 999), at)] });
+        var one = [build({ kind: 'slot', title: extra.title, body: extra.body, mode: extra.mode, sound: extra.sound, sticky: extra.sticky, extra: Object.assign({}, extra, { snooze: true }) }, base != null ? base + SNOOZE_IDX : 998000 + Math.floor(Math.random() * 999), at)];
+        ringSchedule(one, false, true);
+        return LN.schedule({ notifications: one });
       }).catch(function () { /* sans importance */ });
     },
     /* « Fait » : on retire tous les rappels de cette prise, affichés ou encore à venir */
@@ -234,6 +284,9 @@
         }, function (e) { note(e); })
         .then(function () { out.err = lastErr; return out; });
     },
+    /* Son en mode vibreur / muet : disponible seulement dans un APK construit avec cette version */
+    ringAvailable: function () { return !!SR; },
+    ringerMode: function () { return SR ? Promise.resolve(SR.ringerMode()).catch(function () { return null; }) : Promise.resolve(null); },
     askPermission: function () { return ensurePermission().then(function (p) { return p.display; }, function (e) { note(e); return 'denied'; }); },
     askExact: function () {
       return Promise.resolve().then(function () { return LN.changeExactNotificationSetting ? LN.changeExactNotificationSetting() : null; }).catch(function (e) { note(e); });
@@ -244,7 +297,9 @@
         var tid = 999000 + Math.floor(Math.random() * 999);
         /* notification de test : on la retient pour pouvoir l'effacer avec « Fait » */
         if (n.extra && n.extra.key) (testIds[n.extra.key] = testIds[n.extra.key] || []).push({ id: tid });
-        return LN.schedule({ notifications: [build(n, tid, Date.now() + 1200)] });
+        var one = [build(n, tid, Date.now() + 1200)];
+        ringSchedule(one, false, true);
+        return LN.schedule({ notifications: one });
       }).catch(function (e) {
         note(e);
         try { window.dispatchEvent(new CustomEvent('suivi-notif-error', { detail: lastErr })); } catch (x) { /* sans importance */ }

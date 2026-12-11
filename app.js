@@ -465,6 +465,15 @@
 
   window.addEventListener('popstate', function () { if (lightEl) removeImage(); else removeSheet(); });
 
+  /* Jour sélectionné dans le calendrier : si c'était « aujourd'hui » et que la date a changé depuis
+     (appli restée ouverte pendant la nuit), on passe au nouveau jour */
+  function freshSelDay() {
+    var t = startOfDay(Date.now());
+    if (ui.selToday != null && ui.selToday !== t && ui.selDay === ui.selToday) { ui.selDay = t; ui.month = { y: new Date(t).getFullYear(), m: new Date(t).getMonth() }; }
+    ui.selToday = t;
+    return ui.selDay;
+  }
+
   function defaultTsFor(day) {
     return day === startOfDay(Date.now()) ? Date.now() : day + 12 * 3600 * 1000;
   }
@@ -1187,6 +1196,7 @@
     var y = ui.month.y, m = ui.month.m;
     var map = L.entriesByDay(data);
     var todayTs = startOfDay(Date.now());
+    freshSelDay();
 
     frag.appendChild(searchButton('Rechercher une saisie', openEntrySearch));
     frag.appendChild(h('div', { class: 'cal-head' },
@@ -1244,7 +1254,7 @@
         panel.appendChild(h('div', { class: 'addrow' }, KINDS.map(function (k) {
           return h('button', {
             class: 'chip', type: 'button',
-            onclick: function () { openForm(k, null, { defaultTs: defaultTsFor(ui.selDay) }); }
+            onclick: function () { openForm(k, null, { defaultTs: defaultTsFor(freshSelDay()) }); }
           }, icon(k, 'glyph ' + k), '+ ' + KIND_SHORT[k]);
         })));
       }
@@ -1387,6 +1397,7 @@
     var W = data.settings.windowHours || 6;
 
     overviewCharts(frag);
+    expirySection(frag);
     causesSection(frag);
     frag.appendChild(h('h2', { class: 'sec', text: 'Symptômes après une prise' }));
     frag.appendChild(h('p', { class: 'muted', text: 'Pour chaque médicament pris (traitement de fond validé avec « Fait » ou dit dans le chat, et prises « si besoin »), voici quels symptômes apparaissent dans les heures qui suivent la prise, à l’heure réelle où tu l’as prise, comparé à ce qui arrive d’habitude.' }));
@@ -1405,10 +1416,11 @@
     }
 
     res.forEach(function (r) {
-      var card = h('div', { class: 'card' });
-      card.appendChild(h('div', { class: 'med-head' },
+      var card = h('details', { class: 'card fold' });
+      var flag = r.rows.some(function (x) { return x.newAfter > 0 && L.verdict(x, r.enough).level === 'high'; });
+      card.appendChild(h('summary', null, h('div', { class: 'med-head' },
         h('h3', { text: r.med + (r.daily ? ' · traitement de fond' : '') }),
-        h('span', { class: 'small muted', text: r.total + (r.total > 1 ? ' prises' : ' prise') })));
+        h('span', { class: 'small muted', text: (flag ? '⚠ ' : '') + r.total + (r.total > 1 ? ' prises' : ' prise') }))));
       card.appendChild(h('div', { class: 'small muted', text: 'Environ ' + (Math.round(r.perWeek * 10) / 10).toLocaleString('fr-FR') + ' fois par semaine · dernière prise ' + fmtDateTime(r.last) }));
 
       if (r.pending) card.appendChild(h('div', { class: 'small muted', text: r.pending + ' prise(s) trop récente(s), pas encore comptée(s).' }));
@@ -1572,6 +1584,34 @@
     return card;
   }
 
+  /* Son des rappels quand le téléphone est en vibreur ou en muet */
+  var RING_OPTS = [['sound', 'Son'], ['vibrate', 'Vibreur seul'], ['none', 'Silencieux']];
+  function ringModeCard() {
+    var st = data.settings;
+    var avail = !!(window.SuiviNotif && window.SuiviNotif.ringAvailable && window.SuiviNotif.ringAvailable());
+    var nowLine = h('p', { class: 'small muted', style: 'margin:10px 0 0' });
+    function changed() { save(); scheduleNotifications(); }
+    var card = h('div', { class: 'card' },
+      h('h2', { text: 'Rappels en vibreur ou en muet' }),
+      h('p', { class: 'small muted', text: 'Ce que font les rappels avec son quand ton téléphone n’est pas en mode son. Dès que tu remets le son, tout redevient normal.' }),
+      field('Téléphone en vibreur', segmented(RING_OPTS, st.ringVibrate || 'vibrate', function (v) { st.ringVibrate = v; changed(); })),
+      field('Téléphone en muet', segmented(RING_OPTS, st.ringSilent || 'none', function (v) { st.ringSilent = v; changed(); }),
+        '« Son » : le rappel sonne quand même, au volume des alarmes (et vibre). « Vibreur seul » : il vibre sans son. « Silencieux » : il s’affiche sans son ni vibration. Les rappels réglés sur « Silencieux » dans Traitements restent silencieux, et le mode « Ne pas déranger » est toujours respecté.'),
+      nowLine);
+    if (!avail) {
+      nowLine.textContent = window.__nativeInfo && window.__nativeInfo.native
+        ? 'Cette version de l’appli ne sait pas encore le faire : installe l’APK construit avec cette mise à jour.'
+        : 'Fonctionne dans l’appli installée sur le téléphone (pas dans la démo).';
+    } else {
+      window.SuiviNotif.ringerMode().then(function (r) {
+        if (!r || !r.mode) return;
+        nowLine.textContent = 'Ton téléphone est en mode ' + r.mode + ' en ce moment' + (r.dnd ? ', avec « Ne pas déranger » activé' : '') + '. Pour essayer : mets-le en vibreur ou en muet, puis « Tester » dans un rappel de Traitements.';
+      });
+    }
+    return card;
+  }
+  window.__suiviRing = function () { return { vibreur: data.settings.ringVibrate || 'vibrate', muet: data.settings.ringSilent || 'none' }; };
+
   function viewSettings() {
     var frag = h('div');
 
@@ -1589,6 +1629,7 @@
       }))));
 
     frag.appendChild(notifCheckCard());
+    frag.appendChild(ringModeCard());
 
     /* Saisies à l'avance */
     var st = data.settings;
@@ -1661,7 +1702,7 @@
       taken: data.taken, symptoms: data.symptoms, meds: data.meds, changes: data.changes, diagnoses: data.diagnoses, pharmacy: data.pharmacy,
       notes: data.notes, planned: data.planned, diseases: data.diseases, drugs: data.drugs, oldDrugs: data.oldDrugs, medInfo: data.medInfo,
       slots: data.slots, pharmacySettings: data.pharmacySettings, expiryMute: data.expiryMute || null,
-      settings: { windowHours: data.settings.windowHours, model: data.settings.model, ambiance: data.settings.ambiance, futureEntries: data.settings.futureEntries, confirmPlanned: data.settings.confirmPlanned }
+      settings: { windowHours: data.settings.windowHours, model: data.settings.model, ambiance: data.settings.ambiance, futureEntries: data.settings.futureEntries, confirmPlanned: data.settings.confirmPlanned, ringVibrate: data.settings.ringVibrate, ringSilent: data.settings.ringSilent }
     });
     var importBox = h('textarea', { id: 's-import', placeholder: 'Colle ici une sauvegarde à importer', 'aria-label': 'Importer une sauvegarde', style: 'min-height:80px' });
     var sizeTxt = exportBox.value.length.toLocaleString('fr-FR');
@@ -2099,7 +2140,7 @@
         window.confirm('Cette sauvegarde contient aussi tes réglages de rappels (heures des prises, sons, répétitions, pharmacie, options). Les reprendre ?')) {
       if (r.obj.slots) data.slots = d.slots;
       if (r.obj.pharmacySettings) data.pharmacySettings = d.pharmacySettings;
-      if (r.obj.settings) ['windowHours', 'model', 'ambiance', 'futureEntries', 'confirmPlanned'].forEach(function (k) {
+      if (r.obj.settings) ['windowHours', 'model', 'ambiance', 'futureEntries', 'confirmPlanned', 'ringVibrate', 'ringSilent'].forEach(function (k) {
         if (r.obj.settings[k] !== undefined && r.obj.settings[k] !== null) data.settings[k] = d.settings[k];
       });
       restored = true;
@@ -2976,16 +3017,43 @@
 
   var CAUSE_LABEL = { disease: 'Maladie', drug: 'Traitement de fond', occasional: 'Médicament occasionnel' };
 
+  /* Péremption : pour chaque médicament, la boîte qui périme le plus tôt (celle à finir en premier) */
+  function expirySection(frag) {
+    var now = Date.now(), list = L.expiryOverview(data, now);
+    var dated = {}; list.forEach(function (x) { dated[x.drug.id] = 1; });
+    var undated = (data.drugs || []).filter(function (d) { return !dated[d.id] && (L.lotsAt(d, now, data) || []).some(function (l) { return l.count > 0.0001; }); })
+      .map(function (d) { return d.name; })
+      .concat((data.oldDrugs || []).filter(function (o) { return !dated[o.id] && (o.lotsLeft || []).some(function (l) { return l.count > 0.0001; }); })
+        .map(function (o) { return o.name + ' (ancien)'; }));
+    frag.appendChild(h('h2', { class: 'sec', text: 'Péremption des médicaments' }));
+    if (!list.length && !undated.length) {
+      frag.appendChild(h('p', { class: 'muted', text: 'Ajoute la date de péremption de tes boîtes (fiche du traitement, passage à la pharmacie ou ancien médicament) : la boîte à finir en premier apparaîtra ici.' }));
+      return;
+    }
+    var card = h('div', { class: 'card' },
+      h('p', { class: 'small muted', style: 'margin:0 0 6px', text: 'La date la plus proche pour chaque médicament : c’est par cette boîte qu’il faut commencer.' }));
+    list.forEach(function (x) {
+      card.appendChild(h('div', { class: 'exp-row' + (x.days < 0 ? ' gone' : x.days <= 30 ? ' soon' : '') },
+        h('div', { class: 'ex-main' },
+          h('span', { class: 'nm', text: x.drug.name + (x.old ? ' (ancien)' : '') }),
+          h('span', { class: 'ex-date', text: L.fmtExpiry(x.lot) })),
+        h('div', { class: 'small muted', text: L.untilText(x.days) + ' · ' + L.fmtNum(x.lot.count) + (x.lot.strength ? ' de ' + x.lot.strength : (x.lot.count > 1 ? ' comprimés' : ' comprimé')) })));
+    });
+    if (undated.length) card.appendChild(h('div', { class: 'exp-row undated' },
+      h('div', { class: 'small muted', text: 'Sans date enregistrée : ' + undated.join(', ') + '. Ajoute la date dans la fiche du traitement (ou de l’ancien médicament) pour qu’ils apparaissent ici.' })));
+    frag.appendChild(card);
+  }
+
   function causesSection(frag) {
     L.updateCauses(data, Date.now(), data.settings.windowHours || 6);
     var keys = Object.keys(data.causes).sort(function (a, b) { return data.causes[b].count - data.causes[a].count; });
     frag.appendChild(h('h2', { class: 'sec', text: 'Causes possibles par symptôme' }));
-    frag.appendChild(h('p', { class: 'muted', text: 'Pour chaque symptôme noté, les pistes trouvées dans tes maladies et tes médicaments, y compris ceux de ton traitement de fond pris dans les heures avant (à l’heure réelle de la prise). Des médicaments pris en même temps ont les mêmes chiffres : le carnet ne peut pas dire lequel des deux est en cause. Ce sont des pistes, pas un diagnostic.' }));
+    frag.appendChild(h('p', { class: 'muted', text: 'Touche un symptôme pour voir ses pistes, de la plus probable à la moins probable. On cherche dans tes maladies (les symptômes que tu as indiqués et ceux qui sont fréquents pour ces maladies) et dans tes médicaments, y compris ceux de ton traitement de fond pris dans les heures avant (à l’heure réelle de la prise). Des médicaments pris en même temps ont les mêmes chiffres : le carnet ne peut pas dire lequel des deux est en cause. Ce sont des pistes, pas un diagnostic.' }));
     if (!keys.length) frag.appendChild(emptyCard('symptom', 'Note un symptôme : ses causes possibles apparaîtront ici.'));
     keys.forEach(function (k) {
       var c = data.causes[k];
-      var card = h('div', { class: 'card' },
-        h('div', { class: 'med-head' }, h('h3', { text: c.symptom }), h('span', { class: 'small muted', text: 'noté ' + c.count + (c.count > 1 ? ' fois' : ' fois') })),
+      var card = h('details', { class: 'card fold' },
+        h('summary', null, h('div', { class: 'med-head' }, h('h3', { text: c.symptom }), h('span', { class: 'small muted', text: 'noté ' + c.count + ' fois' }))),
         h('div', { class: 'small muted', text: 'Dernière fois : ' + fmtDateTime(c.last) }));
       if (!c.items.length) {
         card.appendChild(h('p', { class: 'small', style: 'margin:10px 0 0', text: 'Aucun lien trouvé avec tes maladies ou tes traitements. Pense au sommeil, au stress, à l’alimentation, et parles-en à ton médecin si ça se répète.' }));
@@ -2994,15 +3062,12 @@
         return h('div', { class: 'cause' },
           kindOfCause(it.kind),
           h('div', { class: 'cx' },
-            h('div', { class: 'top' }, h('span', { class: 'nm', text: it.label }), h('span', { class: 'badge none', text: CAUSE_LABEL[it.kind] })),
-            h('div', { class: 'small muted', text: it.why })));
+            h('div', { class: 'top' }, h('span', { class: 'nm', text: it.label }), it.pct ? h('span', { class: 'pct-badge', text: '≈ ' + it.pct + ' %' }) : null),
+            h('div', { class: 'small muted', text: CAUSE_LABEL[it.kind] + ' · ' + it.why })));
       }
-      c.items.slice(0, 4).forEach(function (it) { card.appendChild(causeRow(it)); });
-      if (c.items.length > 4) {
-        var more = h('details', { class: 'more' }, h('summary', { text: 'Voir ' + (c.items.length - 4) + ' autre' + (c.items.length - 4 > 1 ? 's' : '') + ' piste' + (c.items.length - 4 > 1 ? 's' : '') }));
-        c.items.slice(4).forEach(function (it) { more.appendChild(causeRow(it)); });
-        card.appendChild(more);
-      }
+      /* toutes les pistes, de la plus probable à la moins probable */
+      c.items.forEach(function (it) { card.appendChild(causeRow(it)); });
+      if (c.items.length) card.appendChild(h('p', { class: 'small muted', style: 'margin:8px 0 0', text: 'Pourcentages approximatifs : la part de chaque piste d’après ton carnet et les connaissances générales, en gardant une part pour les autres causes (sommeil, stress, hasard…). Ce n’est pas une probabilité médicale.' }));
       if (c.aiNote) {
         card.appendChild(h('div', { class: 'answer' }, h('div', { class: 'small muted', text: 'Avis de l’IA du ' + L.fmtDay(c.aiNote.at) }), c.aiNote.text));
       }
@@ -3062,7 +3127,7 @@
   var hiddenAt = 0;
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (hiddenAt && Date.now() - hiddenAt > 2 * 60000 && !document.querySelector('.sheet-wrap:not([hidden]), .sheet.open')) {
+    if (((hiddenAt && Date.now() - hiddenAt > 2 * 60000) || (ui.selToday != null && ui.selToday !== startOfDay(Date.now()))) && !document.querySelector('.sheet-wrap:not([hidden]), .sheet.open')) {
       render();
       if (ui.tab === 'chat') window.scrollTo(0, 0);
       updateJump();

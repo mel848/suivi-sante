@@ -1295,6 +1295,34 @@
     return out.sort(function (a, b) { return a.day - b.day; });
   }
 
+  /* Pour chaque médicament (en cours ou gardé) : la date de péremption la plus proche des comprimés encore en stock */
+  function expiryOverview(data, now) {
+    var out = [];
+    (data.drugs || []).map(function (d) { return { d: d, lots: lotsAt(d, now, data) || [], old: false }; })
+      .concat((data.oldDrugs || []).map(function (o) { return { d: o, lots: o.lotsLeft || [], old: true }; }))
+      .forEach(function (src) {
+        var best = null;
+        src.lots.forEach(function (l) {
+          var e = expiryDay(l);
+          if (e == null || !(l.count > 0.0001)) return;
+          if (!best || e < best.e) best = { e: e, lot: l };
+        });
+        if (best) out.push({ drug: src.d, old: src.old, day: best.e, lot: best.lot, days: Math.round((best.e - startOfDay(now)) / DAYMS) });
+      });
+    return out.sort(function (a, b) { return a.day - b.day; });
+  }
+
+  /* « dans 3 mois », « dans 12 jours », « périmé depuis 5 jours » */
+  function untilText(days) {
+    if (days < 0) { var p = -days; return 'périmé depuis ' + (p >= 60 ? Math.round(p / 30.4) + ' mois' : p + (p > 1 ? ' jours' : ' jour')); }
+    if (days === 0) return 'dernier jour aujourd’hui';
+    if (days < 60) return 'dans ' + days + (days > 1 ? ' jours' : ' jour');
+    var m = Math.round(days / 30.4);
+    if (m < 24) return 'dans ' + m + ' mois';
+    var y = Math.floor(m / 12), r = m % 12;
+    return 'dans ' + y + ' an' + (y > 1 ? 's' : '') + (r ? ' et ' + r + ' mois' : '');
+  }
+
   /* Notification (ou bannière) « à jeter » pour une liste de rappels d'un même jour */
   function expiryNotice(list, day, ps) {
     ps = ps || defaultPharmacySettings();
@@ -1425,6 +1453,35 @@
 
   var CAUSE_ORDER = { stat: 3 };
 
+  /* Symptômes fréquents de maladies courantes (liste générale, pas un diagnostic) : racines de mots cherchées dans le symptôme noté */
+  var DISEASE_SYMPTOMS = [
+    { keys: ['fibromyalg'], stems: ['douleur', 'mal de dos', 'dos', 'jambe', 'genou', 'bras', 'epaule', 'nuque', 'muscl', 'articul', 'raideur', 'fatigue', 'epuis', 'sommeil', 'insomn', 'tete', 'cephal', 'fourmill', 'engourd', 'decharge', 'temperature', 'froid', 'chaud', 'memoire', 'concentration', 'brouillard', 'ventre', 'colon'] },
+    { keys: ['polyarthrite', 'arthrite rhumato'], stems: ['articul', 'genou', 'poignet', 'main', 'doigt', 'pied', 'cheville', 'epaule', 'raideur', 'gonfl', 'enfl', 'douleur', 'fatigue', 'fievre', 'temperature'] },
+    { keys: ['hashimoto', 'hypothyro'], stems: ['fatigue', 'froid', 'temperature', 'poids', 'constipation', 'peau seche', 'cheveux', 'crampe', 'muscl', 'jambe', 'raideur', 'memoire', 'concentration', 'lenteur', 'regle', 'menstru', 'moral', 'depress', 'gonfl'] },
+    { keys: ['hyperthyro', 'basedow'], stems: ['palpit', 'tachy', 'chaud', 'temperature', 'sueur', 'transpir', 'tremble', 'perte de poids', 'nervos', 'anxi', 'insomn', 'diarrh'] },
+    { keys: ['endometriose'], stems: ['ventre', 'pelv', 'abdomin', 'regle', 'menstru', 'saignement', 'dos', 'jambe', 'sciati', 'fatigue', 'digest', 'nausee', 'uriner', 'rapport', 'ballonn'] },
+    { keys: ['anxieu', 'anxiete', 'angoiss', 'panique'], stems: ['anxi', 'angoiss', 'panique', 'palpit', 'tachy', 'oppress', 'respir', 'insomn', 'sommeil', 'tension', 'muscl', 'nuque', 'tete', 'cephal', 'vertige', 'sueur', 'transpir', 'tremble', 'nausee', 'ventre', 'fatigue', 'concentration', 'temperature'] },
+    { keys: ['depress'], stems: ['fatigue', 'epuis', 'sommeil', 'insomn', 'appetit', 'triste', 'moral', 'concentration', 'memoire', 'douleur', 'tete', 'dos'] },
+    { keys: ['stress post', 'post traumat', 'tspt', 'ptsd'], stems: ['cauchemar', 'sommeil', 'insomn', 'anxi', 'angoiss', 'panique', 'sursaut', 'palpit', 'sueur', 'transpir', 'tete', 'concentration', 'irrit', 'tension', 'muscl'] },
+    { keys: ['migraine'], stems: ['tete', 'cephal', 'migraine', 'nausee', 'vomi', 'lumiere', 'bruit', 'vertige', 'vision'] },
+    { keys: ['lupus'], stems: ['articul', 'fatigue', 'fievre', 'temperature', 'peau', 'eruption', 'cheveux', 'douleur', 'gonfl'] },
+    { keys: ['spondylarthrite', 'spondyl'], stems: ['dos', 'lomb', 'fesse', 'raideur', 'articul', 'talon', 'fatigue', 'douleur'] },
+    { keys: ['diabete'], stems: ['soif', 'uriner', 'fatigue', 'vision', 'fourmill', 'engourd', 'poids', 'faim'] },
+    { keys: ['asthme'], stems: ['respir', 'essouffl', 'toux', 'sifflement', 'oppress', 'poitrine'] },
+    { keys: ['colon irritable', 'sii'], stems: ['ventre', 'abdomin', 'ballonn', 'diarrh', 'constipation', 'gaz', 'crampe', 'nausee'] },
+    { keys: ['sopk', 'ovaires polykyst'], stems: ['regle', 'menstru', 'acne', 'poils', 'cheveux', 'poids', 'fatigue', 'ventre'] }
+  ];
+  /* Le symptôme fait-il partie des symptômes fréquents connus pour cette maladie ? */
+  function knownDiseaseSymptom(diseaseName, symptom) {
+    var dn = ' ' + normName(diseaseName) + ' ', sn = ' ' + normName(symptom) + ' ';
+    for (var i = 0; i < DISEASE_SYMPTOMS.length; i++) {
+      var e = DISEASE_SYMPTOMS[i];
+      if (!e.keys.some(function (k) { return dn.indexOf(k) >= 0; })) continue;
+      if (e.stems.some(function (st) { return sn.indexOf(st) >= 0; })) return true;
+    }
+    return false;
+  }
+
   /*
     Pistes pour un symptôme : maladies dont il fait partie, traitements de fond et médicaments occasionnels
     dont il est un effet indésirable connu ou observé après les prises. analysis = résultat de analyze() (facultatif).
@@ -1434,16 +1491,17 @@
     var items = [];
 
     (data.diseases || []).forEach(function (d) {
-      if (hasSymptom(d.symptoms, symptom)) {
-        items.push({ kind: 'disease', label: d.name, score: 2,
-          why: 'Fait partie des symptômes que tu as indiqués pour cette maladie.' });
-      }
+      var mine = hasSymptom(d.symptoms, symptom), known = knownDiseaseSymptom(d.name, symptom);
+      if (!mine && !known) return;
+      items.push({ kind: 'disease', label: d.name, score: (mine ? 2 : 0) + (known ? 1.5 : 0),
+        why: [mine ? 'Fait partie des symptômes que tu as indiqués pour cette maladie.' : '',
+              known ? 'Symptôme fréquent de cette maladie (connaissances générales).' : ''].filter(Boolean).join(' ') });
     });
 
     (data.drugs || []).forEach(function (d) {
       if (!hasSymptom(d.sideEffects, symptom)) return;
       var ch = recentChange(data, d.name, now);
-      items.push({ kind: 'drug', name: d.name, label: d.name + (d.strength ? ' ' + d.strength : ''), score: ch ? 3 : 1,
+      items.push({ kind: 'drug', name: d.name, label: d.name + (d.strength ? ' ' + d.strength : ''), score: ch ? 4 : 1,
         why: 'Effet indésirable connu' + (d.action ? ' (' + d.action.toLowerCase() + ')' : '') + '.' +
           (ch ? ' Traitement modifié le ' + fmtDay(ch.ts) + ' : à surveiller de près.' : '') });
     });
@@ -1516,7 +1574,11 @@
     }
 
     items.sort(function (a, b) { return b.score - a.score; });
-    return items.map(function (x) { return { kind: x.kind, label: x.label, why: x.why }; });
+    /* pourcentage approximatif : part de chaque piste, en gardant une part pour les autres causes (sommeil, stress, hasard…) */
+    var OTHER = 2, tot = OTHER;
+    items.forEach(function (it) { tot += it.score; });
+    items.forEach(function (it) { it.pct = Math.max(5, Math.round(it.score / tot * 100 / 5) * 5); });
+    return items.map(function (x) { return { kind: x.kind, label: x.label, why: x.why, pct: x.pct }; });
   }
 
   /* Recalcule et conserve les causes de chaque symptôme noté. Renvoie true si quelque chose a changé. */
@@ -1965,7 +2027,7 @@
     }
     if (obj.causes && typeof obj.causes === 'object') d.causes = obj.causes;
     if (obj.settings && typeof obj.settings === 'object') {
-      ['windowHours', 'model', 'ambiance', 'futureEntries', 'confirmPlanned'].forEach(function (k) {
+      ['windowHours', 'model', 'ambiance', 'futureEntries', 'confirmPlanned', 'ringVibrate', 'ringSilent'].forEach(function (k) {
         if (obj.settings[k] !== undefined && obj.settings[k] !== null) d.settings[k] = obj.settings[k];
       });
     }
@@ -2010,6 +2072,9 @@
 
   return {
     archiveDrug: archiveDrug,
+    expiryOverview: expiryOverview,
+    untilText: untilText,
+    knownDiseaseSymptom: knownDiseaseSymptom,
     plannedNotice: plannedNotice,
     plannedDue: plannedDue,
     PLAN_LABEL: PLAN_LABEL,

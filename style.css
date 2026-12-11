@@ -1021,3 +1021,26 @@ input[type="search"] { width: 100%; box-sizing: border-box; padding: 12px 14px; 
   box-shadow: 0 0 10px rgba(215,50,125,.6); border: 1px solid rgba(255,190,215,.8); }
 [data-ambiance="nuit"] .jump-btn { background: rgba(20,26,66,.85); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-color: rgba(140,150,255,.35); }
 .stock-detail { margin-top: 4px; line-height: 1.4; }
+
+/* Analyse : cartes repliables */
+details.card.fold > summary { list-style: none; cursor: pointer; display: block; }
+details.card.fold > summary::-webkit-details-marker { display: none; }
+details.card.fold > summary .med-head { display: flex; align-items: center; gap: 10px; }
+details.card.fold > summary .med-head h3 { flex: 1; margin: 0; }
+details.card.fold > summary .med-head::after { content: '›'; font-size: 1.4rem; line-height: 1; color: var(--muted); transition: transform .2s; margin-left: 4px; }
+details.card.fold[open] > summary .med-head::after { transform: rotate(90deg); }
+details.card.fold[open] > summary { margin-bottom: 8px; }
+.pct-badge { margin-left: auto; font-weight: 800; font-size: .85rem; padding: 2px 9px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--ink); flex: none; }
+/* Péremption */
+.exp-row { padding: 10px 0; border-top: 1px solid var(--line); }
+.exp-row:first-of-type { border-top: 0; }
+.exp-row .ex-main { display: flex; align-items: baseline; gap: 10px; }
+.exp-row .nm { font-weight: 700; flex: 1; }
+.exp-row .ex-date { font-weight: 800; font-variant-numeric: tabular-nums; }
+.exp-row.soon .ex-date { color: #ffb44d; }
+.exp-row.gone .ex-date { color: #ff7a95; }
+.cause { display: flex; gap: 10px; align-items: flex-start; }
+.cause > .ico { flex: none; margin-top: 2px; }
+.cause .cx { flex: 1; min-width: 0; }
+details.card.fold > summary .med-head { margin: 0; } details.card.fold:not([open]) { padding-top: 14px; padding-bottom: 14px; }
+details.card.fold > summary { display: flex; align-items: center; } details.card.fold > summary .med-head { flex: 1; }

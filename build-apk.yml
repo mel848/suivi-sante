@@ -61,6 +61,15 @@ jobs:
           grep -n "uses-permission" $M
           grep -n "showWhenLocked" $M || echo "ATTENTION: affichage sur l'écran verrouillé non appliqué"
 
+      - name: Module « son des rappels en vibreur / muet »
+        run: |
+          J=android/app/src/main/java/fr/suivisante/carnet
+          ls $J/MainActivity.java
+          cp SonRappel.java SonRappelPlugin.java MainActivity.java $J/
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|</application>|    <receiver android:name=".SonRappel" android:exported="false">\n            <intent-filter>\n                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>\n            </intent-filter>\n        </receiver>\n    </application>|' $M
+          grep -n "SonRappel" $M
+
       - name: Numéroter la version (permet les mises à jour par-dessus)
         run: |
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
