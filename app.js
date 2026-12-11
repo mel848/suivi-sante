@@ -1515,7 +1515,7 @@
       var r = lotRow(l || { strength: d.strength }, d.strength, function () { rows.splice(rows.indexOf(r), 1); r.el.remove(); if (!rows.length) add(null); });
       rows.push(r); list.appendChild(r.el);
     }
-    ((d.lotsLeft && d.lotsLeft.length) ? d.lotsLeft : (d.stockLeft ? [{ count: d.stockLeft, strength: d.strength, expiry: '' }] : [null])).forEach(add);
+    ((d.lotsLeft && d.lotsLeft.length) ? L.byExpiry(d.lotsLeft) : (d.stockLeft ? [{ count: d.stockLeft, strength: d.strength, expiry: '' }] : [null])).forEach(add);
     openSheet('Stock gardé : ' + d.name, h('div', null,
       h('p', { class: 'small muted', text: 'Tu ne prends plus ce médicament mais tu le gardes ? Indique ce qu’il te reste et la date de péremption : je te préviendrai quand il faudra le rapporter à la pharmacie.' }),
       list,
@@ -1695,6 +1695,8 @@
           }
         }
       }),
+      h('div', { style: 'height:10px' }),
+      h('button', { class: 'btn block', type: 'button', text: 'Copier en plusieurs parties (le plus sûr)', onclick: function () { openBackupParts(exportBox.value); } }),
       h('div', { style: 'height:16px' }),
       importBox,
       h('div', { style: 'height:10px' }),
@@ -2090,6 +2092,7 @@
       data[k].forEach(function (x) { have[x.id] = 1; });
       d[k].forEach(function (x) { if (!have[x.id]) { data[k].push(x); added++; } });
     });
+    Object.keys(d.medInfo || {}).forEach(function (k) { if (!data.medInfo[k]) { data.medInfo[k] = d.medInfo[k]; } });
     /* réglages des rappels contenus dans la sauvegarde : repris pour ne pas avoir à tout refaire */
     var restored = false;
     if ((r.obj.slots || r.obj.pharmacySettings || r.obj.settings) &&
@@ -2109,6 +2112,36 @@
     render();
   }
 
+  /* Sauvegarde en petites parties : chacune passe dans n'importe quelle appli (notes, mail, messages) sans être coupée */
+  function copyToClipboard(text, done) {
+    var fail = function () {
+      var ta = h('textarea', { style: 'position:fixed;top:-1000px' }); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { toast('Copie impossible.'); }
+      ta.remove();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fail); else fail();
+  }
+  function openBackupParts(full) {
+    var parts = L.splitBackup(JSON.parse(full), 8000);
+    var list = h('div', { class: 'parts-list' });
+    parts.forEach(function (p, i) {
+      var b = h('button', { class: 'btn block', type: 'button', text: 'Copier la partie ' + (i + 1) + ' sur ' + parts.length });
+      b.addEventListener('click', function () {
+        copyToClipboard(p, function () {
+          b.textContent = '✓ Partie ' + (i + 1) + ' copiée : colle-la maintenant';
+          b.classList.add('primary');
+          toast('Partie ' + (i + 1) + ' copiée (' + p.length.toLocaleString('fr-FR') + ' caractères). Colle-la, puis reviens copier la suivante.');
+        });
+      });
+      list.appendChild(b);
+      list.appendChild(h('div', { style: 'height:8px' }));
+    });
+    openSheet('Sauvegarde en ' + parts.length + ' parties', h('div', null,
+      h('p', { class: 'small muted', text: 'Chaque partie est assez courte pour ne jamais être coupée. Copie la partie 1, colle-la où tu veux la garder (une note, un mail à toi-même…), puis reviens copier la suivante.' }),
+      h('p', { class: 'small muted', text: 'Pour tout récupérer après la réinstallation : colle chaque partie dans « Importer », l’une après l’autre, dans n’importe quel ordre. La partie 1 contient tes réglages de rappels.' }),
+      list));
+  }
+
   function backupName() {
     var d = new Date();
     return 'suivi-sante-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
@@ -2118,7 +2151,10 @@
     var name = backupName();
     if (window.SuiviNotif && window.SuiviNotif.saveFile) {
       window.SuiviNotif.saveFile(name, text).then(function (res) {
-        toast(res && res.shared ? 'Choisis où l’enregistrer (Drive, Mes fichiers, mail…).' : 'Sauvegarde enregistrée' + (res && res.where ? ' dans ' + res.where : '') + '.');
+        var inDocs = res && res.where ? 'Copie gardée dans ' + res.where + ' (Mes fichiers > Documents). ' : '';
+        if (res && res.shared) toast(inDocs + 'Sauvegarde envoyée là où tu l’as choisie.');
+        else if (res && res.cancelled) toast(inDocs || 'Enregistrement annulé : rien n’a été envoyé.');
+        else toast(inDocs || 'Enregistrement impossible : utilise « Copier en plusieurs parties ».');
       }, function () { downloadFile(name, text); });
       return;
     }
@@ -2322,22 +2358,24 @@
 
   /* "50 de 20 mg · 30 de 10 mg" */
   function lotsText(lots) {
-    return lots.map(function (l) { return L.fmtNum(l.count) + (l.strength ? ' de ' + l.strength : (l.count > 1 ? ' comprimés' : ' comprimé')) + (l.expiry ? ' (pér. ' + L.fmtExpiry(l) + ')' : ''); }).join(' · ');
+    return L.byExpiry(lots).map(function (l) { return L.fmtNum(l.count) + (l.strength ? ' de ' + l.strength : (l.count > 1 ? ' comprimés' : ' comprimé')) + (l.expiry ? ' (pér. ' + L.fmtExpiry(l) + ')' : ''); }).join(' · ');
   }
 
   function stockLine(d, now) {
     var s = L.stockInfo(d, now, data);
     if (!s) return { text: 'Stock non renseigné', low: false };
     var several = s.lots.length > 1 || s.lots.some(function (l) { return l.expiry || (l.strength && L.strengthMg(l.strength) !== L.strengthMg(d.strength)); });
-    var t = L.fmtNum(s.remaining) + (s.remaining > 1 ? ' comprimés' : ' comprimé') + ' (estimation)' + (several && s.lots.length ? ' : ' + lotsText(s.lots) : '');
+    /* comme avant : nombre de comprimés et jours restants ; le détail par dosage et péremption vient en dessous */
+    var t = L.fmtNum(s.remaining) + (s.remaining > 1 ? ' comprimés' : ' comprimé') + ' (estimation)';
     if (s.daysLeft != null) {
       t += s.daysLeft === 0 ? ' · à renouveler maintenant'
         : ' · environ ' + s.daysLeft + (s.daysLeft > 1 ? ' jours' : ' jour') + (s.lastDay != null ? ', jusqu’au ' + L.fmtDay(s.lastDay) : '');
     }
+    var detail = several && s.lots.length ? lotsText(s.lots.filter(function (l) { return !l.expired; })) : '';
     var warn = [];
     s.expired.forEach(function (l) { warn.push(L.fmtNum(l.count) + (l.strength ? ' de ' + l.strength : '') + ' périmé' + (l.count > 1 ? 's' : '') + ' (' + L.fmtExpiry(l) + ') : à rapporter à la pharmacie, plus comptés'); });
     s.expiringSoon.forEach(function (l) { warn.push(L.fmtNum(l.count) + (l.strength ? ' de ' + l.strength : '') + ' à utiliser avant fin ' + L.fmtExpiry(l)); });
-    return { text: t, low: s.low, warn: warn };
+    return { text: t, detail: detail, low: s.low, warn: warn };
   }
 
   function viewTreatments() {
@@ -2411,6 +2449,7 @@
         card.appendChild(h('div', { class: 'meter' + (st.low ? ' low' : ''), 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(4, Math.min(100, Math.round(mv / 30 * 100))) + '%' })));
       }
       card.appendChild(h('div', { class: 'stock' + (st.low ? ' low' : ''), text: (st.low ? '⚠ ' : '') + st.text }));
+      if (st.detail) card.appendChild(h('div', { class: 'small muted stock-detail', text: st.detail }));
       (st.warn || []).forEach(function (w) { card.appendChild(h('div', { class: 'stock low', text: '⚠ ' + w })); });
       if (si) si.expired.forEach(function (l) {
         var bin = h('span', { class: 'btn small danger', role: 'button', tabindex: '0', text: 'Je les ai jetés (' + L.fmtNum(l.count) + (l.strength ? ' de ' + l.strength : '') + ')' });
@@ -2645,7 +2684,7 @@
     }));
     var side = tagEditor(d.sideEffects, 'Ajouter un effet (ex. nausées)', 'Nouvel effet indésirable');
     /* Stock : une ligne par dosage (et par date de péremption) */
-    var initialLots = item ? (L.lotsAt(item, now, data) || []).filter(function (l) { return l.count > 0; }) : [];
+    var initialLots = item ? L.byExpiry((L.lotsAt(item, now, data) || []).filter(function (l) { return l.count > 0; })) : [];
     var initialKey = JSON.stringify(initialLots.map(function (l) { return [l.count, L.cleanStrength(l.strength), l.expiry || '']; }));
     var lotRows = [];
     var lotList = h('div');

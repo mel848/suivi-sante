@@ -509,4 +509,36 @@ t('anciens médicaments : péremption vérifiée et « Fait » les retire', func
   assert.strictEqual(N.settings.confirmPlanned, false); assert.strictEqual(N.settings.apiKey, undefined);
 });
 
+t('stock : affiché et utilisé par péremption la plus proche', function () {
+  var D = L.emptyData();
+  var d = L.newDrug({ id: 'c', name: 'Célébrex', strength: '100 mg',
+    stock: { asOf: day(-1), lots: [{ id: 'a', strength: '100 mg', count: 96, expiry: '2027-10' }, { id: 'b', strength: '100 mg', count: 30, expiry: '2027-04' }, { id: 'c', strength: '100 mg', count: 30, expiry: '2028-05' }] } });
+  D.drugs.push(d);
+  var s = L.stockInfo(d, now, D);
+  assert.deepStrictEqual(s.lots.map(function (l) { return l.expiry; }), ['2027-04', '2027-10', '2028-05']);
+  /* une prise « si besoin » : retirée du lot qui périme le plus tôt */
+  D.meds.push({ id: 'm', name: 'Célébrex', ts: now - 1000, dose: '100 mg' });
+  var lots = L.lotsAt(d, now, D);
+  assert.strictEqual(lots.filter(function (l) { return l.id === 'b'; })[0].count, 29);
+  assert.strictEqual(lots.filter(function (l) { return l.id === 'a'; })[0].count, 96);
+});
+
+t('sauvegarde en plusieurs parties : rien ne se perd', function () {
+  var D = L.emptyData();
+  for (var i = 0; i < 300; i++) D.symptoms.push({ id: 's' + i, name: 'Maux de tête', ts: day(-i), note: 'note ' + i });
+  for (var j = 0; j < 200; j++) D.taken.push({ id: 't' + j, slot: 'morning', day: L.startOfDay(day(-j)), ts: day(-j) });
+  D.drugs.push(L.newDrug({ name: 'Sertraline', strength: '100 mg' }));
+  D.slots.morning.time = '07:45';
+  var parts = L.splitBackup(JSON.parse(JSON.stringify(D)), 8000);
+  assert(parts.length > 3);
+  parts.forEach(function (p) { assert(p.length <= 9000); JSON.parse(p); });
+  var M = L.emptyData();
+  parts.forEach(function (p) {
+    var d = L.normalizeImported(JSON.parse(p));
+    ['symptoms', 'taken', 'drugs'].forEach(function (k) { var have = {}; M[k].forEach(function (x) { have[x.id] = 1; }); d[k].forEach(function (x) { if (!have[x.id]) M[k].push(x); }); });
+  });
+  assert.strictEqual(M.symptoms.length, 300); assert.strictEqual(M.taken.length, 200); assert.strictEqual(M.drugs.length, 1);
+  assert(/"slots"/.test(parts[0]) && /07:45/.test(parts[0]));
+});
+
 console.log(n + ' groupes de tests réussis');

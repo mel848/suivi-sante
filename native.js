@@ -167,7 +167,8 @@
       .then(function (r) {
         if (!SH || !r || !r.uri) return { where: where, shared: false };
         return Promise.resolve(SH.share({ title: name, text: 'Sauvegarde Suivi Santé', url: r.uri, dialogTitle: 'Enregistrer la sauvegarde' }))
-          .then(function () { return { where: where, shared: !where }; }, function () { return { where: where, shared: false }; });
+          .then(function (res) { return { where: where, shared: true, app: res && res.activityType || '' }; },
+                function () { return { where: where, shared: false, cancelled: true }; });
       });
   }
 

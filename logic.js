@@ -897,6 +897,15 @@
     });
   }
 
+  /* Lots triés par péremption la plus proche (sans date : à la fin) */
+  function byExpiry(lots) {
+    return (lots || []).slice().sort(function (a, b) {
+      var ea = expiryDay(a), eb = expiryDay(b);
+      if (ea == null) ea = Infinity; if (eb == null) eb = Infinity;
+      return ea - eb;
+    });
+  }
+
   function usableOn(lot, dayTs) {
     var e = expiryDay(lot);
     return lot.count > 0.0001 && (e == null || startOfDay(dayTs) <= e);
@@ -1048,7 +1057,7 @@
     var fc = forecast(drug, now, data, 400);
     if (!fc) return null;
     var rem = Math.max(0, lotsTotal(fc.lots)), today = startOfDay(now);
-    var lots = fc.lots.filter(function (l) { return l.count > 0.0001; }).map(function (l) {
+    var lots = byExpiry(fc.lots.filter(function (l) { return l.count > 0.0001; })).map(function (l) {
       var e = expiryDay(l);
       return { id: l.id, strength: l.strength, count: l.count, expiry: l.expiry || '', expired: e != null && e < today, soon: e != null && e >= today && e - today <= 30 * DAYMS };
     });
@@ -1121,7 +1130,13 @@
     var steps = drug.steps || [];
     if (!drug.slots || !drug.slots.length) return 'Pas de prise régulière';
     var parts = steps.map(function (st) {
-      var t = st.dose ? st.dose + ' ' + drug.slots.map(function (k) { return SLOT_SHORT[k]; }).join(' + ') : (dosesText(st.doses, drug.slots) || 'aucune dose');
+      var t = st.dose ? st.dose + ' ' + drug.slots.map(function (k) { return SLOT_SHORT[k]; }).join(' + ')
+        : drug.slots.map(function (k) {
+            var n = st.doses && st.doses[k];
+            if (!(n > 0)) return '';
+            /* dose connue : « midi 100 mg » ; sinon nombre de comprimés : « midi 1 » */
+            return SLOT_SHORT[k] + ' ' + (doseAmountText(drug, n) || fmtNum(n));
+          }).filter(Boolean).join(' · ') || 'aucune dose';
       var u = st.until ? parseYmd(st.until) : null;
       return t + (u != null ? ' jusqu’au ' + fmtDay(u) : '');
     });
@@ -1855,6 +1870,38 @@
     try { return { obj: JSON.parse(text.slice(0, safe) + close), cut: true, keptChars: safe, totalChars: text.length }; } catch (e) { return null; }
   }
 
+  /* Sauvegarde découpée en petites parties (chacune est une sauvegarde valide qu'on importe l'une après l'autre),
+     pour les applis qui coupent les longs textes. Réglages dans la 1re partie. */
+  function splitBackup(obj, maxChars) {
+    maxChars = maxChars || 8000;
+    var parts = [], cur = {};
+    var head = {};
+    ['slots', 'pharmacySettings', 'settings', 'expiryMute'].forEach(function (k) { if (obj[k] != null) head[k] = obj[k]; });
+    cur = head;
+    function size(o) { return JSON.stringify(o).length; }
+    function flush() { if (Object.keys(cur).length) parts.push(cur); cur = {}; }
+    if (obj.medInfo && Object.keys(obj.medInfo).length) {
+      Object.keys(obj.medInfo).forEach(function (k) {
+        cur.medInfo = cur.medInfo || {};
+        cur.medInfo[k] = obj.medInfo[k];
+        if (size(cur) > maxChars && Object.keys(cur.medInfo).length > 1) { delete cur.medInfo[k]; flush(); cur.medInfo = {}; cur.medInfo[k] = obj.medInfo[k]; }
+      });
+    }
+    ['diseases', 'drugs', 'oldDrugs', 'changes', 'diagnoses', 'pharmacy', 'planned', 'notes', 'meds', 'symptoms', 'taken'].forEach(function (k) {
+      (Array.isArray(obj[k]) ? obj[k] : []).forEach(function (it) {
+        cur[k] = cur[k] || [];
+        cur[k].push(it);
+        if (size(cur) > maxChars && (cur[k].length > 1 || Object.keys(cur).length > 1)) {
+          cur[k].pop(); if (!cur[k].length) delete cur[k];
+          flush(); cur[k] = [it];
+        }
+      });
+    });
+    flush();
+    var n = parts.length;
+    return parts.map(function (p, i) { return JSON.stringify(Object.assign({ partie: (i + 1) + '/' + n }, p)); });
+  }
+
   function normalizeImported(obj) {
     if (!obj || typeof obj !== 'object') return null;
     var d = emptyData();
@@ -2043,6 +2090,7 @@
     cleanStock: cleanStock,
     lotsTotal: lotsTotal,
     expiryDay: expiryDay,
+    byExpiry: byExpiry,
     fmtExpiry: fmtExpiry,
     fmtCount: fmtCount,
     slotRepeats: slotRepeats,
@@ -2075,6 +2123,7 @@
     summarizeForAI: summarizeForAI,
     emptyData: emptyData,
     normalizeImported: normalizeImported,
-    repairTruncatedJson: repairTruncatedJson
+    repairTruncatedJson: repairTruncatedJson,
+    splitBackup: splitBackup
   };
 });
