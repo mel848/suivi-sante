@@ -1381,12 +1381,20 @@
     /* 6. Stock des traitements */
     var stocks = data.drugs.map(function (d) { return { d: d, s: L.stockInfo(d, now, data) }; }).filter(function (x) { return x.s; });
     if (stocks.length) {
-      var c6 = chartCard('Stock des traitements', 'Jours restants (traitement régulier) ou comprimés (si besoin), estimés');
       function sv(x) { return x.s.daysLeft != null ? x.s.daysLeft : x.s.remaining; }
-      stocks.sort(function (a, b) { return (b.s.low - a.s.low) || (sv(a) - sv(b)); }).forEach(function (x) {
+      function svText(x) { return x.s.daysLeft != null ? x.s.daysLeft + ' j' : L.fmtNum(x.s.remaining) + ' cp'; }
+      stocks.sort(function (a, b) { return (b.s.low - a.s.low) || (sv(a) - sv(b)); });
+      var nLow = stocks.filter(function (x) { return x.s.low; }).length;
+      /* menu déroulant : replié, on voit seulement le titre et le médicament le plus urgent */
+      var c6 = h('details', { class: 'card fold chart-fold' },
+        h('summary', null,
+          h('div', { class: 'med-head' }, h('h3', { text: 'Stock des traitements' + (nLow ? ' ⚠' : '') })),
+          h('div', { class: 'small muted', text: 'Le plus court : ' + stocks[0].d.name + ' (' + svText(stocks[0]) + ')' + (nLow > 1 ? ' · ' + nLow + ' à renouveler' : '') })),
+        h('p', { class: 'small muted', style: 'margin:0 0 8px', text: 'Jours restants (traitement régulier) ou comprimés (si besoin), estimés' }));
+      stocks.forEach(function (x) {
         c6.appendChild(h('div', { class: 'hbar' + (x.s.low ? ' low' : '') }, h('span', { class: 'hl', text: x.d.name }),
           h('div', { class: 'track' }, h('i', { style: 'width:' + Math.max(4, Math.min(100, Math.round(sv(x) / 30 * 100))) + '%' })),
-          h('b', { text: x.s.daysLeft != null ? x.s.daysLeft + ' j' : L.fmtNum(x.s.remaining) + ' cp' })));
+          h('b', { text: svText(x) })));
       });
       frag.appendChild(c6);
     }
@@ -3017,27 +3025,38 @@
 
   var CAUSE_LABEL = { disease: 'Maladie', drug: 'Traitement de fond', occasional: 'Médicament occasionnel' };
 
-  /* Péremption : pour chaque médicament, la boîte qui périme le plus tôt (celle à finir en premier) */
+  /* Péremption : un seul menu déroulant (comme le stock). Replié : la date la plus proche de toutes.
+     Déplié : pour chaque médicament, la boîte qui périme le plus tôt (celle à finir en premier). */
   function expirySection(frag) {
-    var now = Date.now(), list = L.expiryOverview(data, now);
-    var dated = {}; list.forEach(function (x) { dated[x.drug.id] = 1; });
-    var undated = (data.drugs || []).filter(function (d) { return !dated[d.id] && (L.lotsAt(d, now, data) || []).some(function (l) { return l.count > 0.0001; }); })
-      .map(function (d) { return d.name; })
-      .concat((data.oldDrugs || []).filter(function (o) { return !dated[o.id] && (o.lotsLeft || []).some(function (l) { return l.count > 0.0001; }); })
-        .map(function (o) { return o.name + ' (ancien)'; }));
-    frag.appendChild(h('h2', { class: 'sec', text: 'Péremption des médicaments' }));
-    if (!list.length && !undated.length) {
-      frag.appendChild(h('p', { class: 'muted', text: 'Ajoute la date de péremption de tes boîtes (fiche du traitement, passage à la pharmacie ou ancien médicament) : la boîte à finir en premier apparaîtra ici.' }));
-      return;
-    }
-    var card = h('div', { class: 'card' },
+    var now = Date.now(), today = startOfDay(now);
+    var rows = (data.drugs || []).map(function (d) { return { d: d, lots: L.lotsAt(d, now, data) || [], old: false }; })
+      .concat((data.oldDrugs || []).map(function (o) { return { d: o, lots: o.lotsLeft || [], old: true }; }))
+      .map(function (r) {
+        r.lots = L.byExpiry(r.lots.filter(function (l) { return l.count > 0.0001; }));
+        r.first = r.lots.filter(function (l) { return L.expiryDay(l) != null; })[0] || null;
+        r.days = r.first ? Math.round((L.expiryDay(r.first) - today) / (24 * 3600 * 1000)) : null;
+        return r;
+      })
+      .filter(function (r) { return r.lots.length; });
+    var dated = rows.filter(function (r) { return r.first; }).sort(function (a, b) { return a.days - b.days; });
+    var undated = rows.filter(function (r) { return !r.first; }).map(function (r) { return r.d.name + (r.old ? ' (ancien)' : ''); });
+    if (!rows.length) return;
+    function cls(days) { return days < 0 ? ' gone' : days <= 30 ? ' soon' : ''; }
+    var nGone = dated.filter(function (r) { return r.days < 0; }).length;
+    var top = dated[0];
+    var card = h('details', { class: 'card fold chart-fold' },
+      h('summary', null,
+        h('div', { class: 'med-head' }, h('h3', { text: 'Péremption des médicaments' + (nGone ? ' ⚠' : '') })),
+        h('div', { class: 'small muted', text: top
+          ? 'La plus proche : ' + top.d.name + ' ' + L.fmtExpiry(top.first) + ' (' + L.untilText(top.days) + ')' + (nGone > 1 ? ' · ' + nGone + ' périmés' : '')
+          : 'Aucune date enregistrée' })),
       h('p', { class: 'small muted', style: 'margin:0 0 6px', text: 'La date la plus proche pour chaque médicament : c’est par cette boîte qu’il faut commencer.' }));
-    list.forEach(function (x) {
-      card.appendChild(h('div', { class: 'exp-row' + (x.days < 0 ? ' gone' : x.days <= 30 ? ' soon' : '') },
+    dated.forEach(function (r) {
+      card.appendChild(h('div', { class: 'exp-row' + cls(r.days) },
         h('div', { class: 'ex-main' },
-          h('span', { class: 'nm', text: x.drug.name + (x.old ? ' (ancien)' : '') }),
-          h('span', { class: 'ex-date', text: L.fmtExpiry(x.lot) })),
-        h('div', { class: 'small muted', text: L.untilText(x.days) + ' · ' + L.fmtNum(x.lot.count) + (x.lot.strength ? ' de ' + x.lot.strength : (x.lot.count > 1 ? ' comprimés' : ' comprimé')) })));
+          h('span', { class: 'nm', text: r.d.name + (r.old ? ' (ancien)' : '') }),
+          h('span', { class: 'ex-date', text: L.fmtExpiry(r.first) })),
+        h('div', { class: 'small muted', text: L.untilText(r.days) + ' · ' + L.fmtNum(r.first.count) + (r.first.strength ? ' de ' + r.first.strength : (r.first.count > 1 ? ' comprimés' : ' comprimé')) })));
     });
     if (undated.length) card.appendChild(h('div', { class: 'exp-row undated' },
       h('div', { class: 'small muted', text: 'Sans date enregistrée : ' + undated.join(', ') + '. Ajoute la date dans la fiche du traitement (ou de l’ancien médicament) pour qu’ils apparaissent ici.' })));
