@@ -28,6 +28,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # Garde en mémoire les outils Android d'une compilation à l'autre :
+      # beaucoup moins de téléchargements, donc moins de refus « Too Many Requests » du serveur Maven
+      - name: Mémoriser les outils de compilation (Gradle)
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Installer les dépendances
         run: npm install
 
@@ -35,6 +40,12 @@ jobs:
         run: |
           mkdir -p www
           cp index.html style.css app.js logic.js native.js images.js www/
+          # Numéro de version visible dans Réglages (en bas) : permet de vérifier que la mise à jour est bien installée
+          echo "window.APP_BUILD = { n: ${{ github.run_number }}, date: '$(TZ=Europe/Paris date '+%d/%m/%Y à %H:%M')' };" > www/version.js
+          grep -q 'version.js' www/index.html || sed -i 's|<script src="logic.js">|<script src="version.js"></script>\n  <script src="logic.js">|' www/index.html
+          # Adresses différentes à chaque version : le téléphone ne peut pas garder d'anciens fichiers en mémoire
+          sed -i -E 's/src="([a-z]+)\.js"/src="\1.js?v=${{ github.run_number }}"/g; s/href="style\.css"/href="style.css?v=${{ github.run_number }}"/' www/index.html
+          grep -n "?v=" www/index.html
 
       - name: Créer le projet Android
         run: npx cap add android
@@ -68,7 +79,13 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # Si le serveur Maven refuse temporairement (erreur 429), on attend et on réessaie (3 essais)
+          for i in 1 2 3; do
+            if ./gradlew assembleDebug --no-daemon; then exit 0; fi
+            echo "Échec n° $i : nouvel essai dans $((i * 90)) secondes"
+            sleep $((i * 90))
+          done
+          exit 1
 
       - name: Nommer le fichier
         run: cp android/app/build/outputs/apk/debug/app-debug.apk suivi-sante.apk
@@ -78,6 +95,6 @@ jobs:
         with:
           tag_name: v${{ github.run_number }}
           name: Suivi Santé v${{ github.run_number }}
-          body: "Télécharge le fichier suivi-sante.apk ci-dessous, puis ouvre-le sur ton téléphone Android."
+          body: "Version n° ${{ github.run_number }}. Télécharge le fichier suivi-sante.apk ci-dessous, puis ouvre-le sur ton téléphone Android. Après l'installation, la même version n° ${{ github.run_number }} doit s'afficher en bas des Réglages de l'appli."
           files: suivi-sante.apk
           make_latest: true
