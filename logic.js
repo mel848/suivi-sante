@@ -1261,13 +1261,16 @@
   function expiredReminders(data, now, horizonDays) {
     var out = [], set = data.pharmacySettings || defaultPharmacySettings();
     var today = startOfDay(now), horizon = horizonDays == null ? 7 : horizonDays;
-    (data.drugs || []).forEach(function (d) {
-      var lots = lotsAt(d, now, data);
-      (lots || []).forEach(function (l) {
+    /* traitements en cours (stock réel du moment) et anciens médicaments gardés « au cas où » (stock à l'arrêt) */
+    var sources = (data.drugs || []).map(function (d) { return { d: d, lots: lotsAt(d, now, data), old: false }; })
+      .concat((data.oldDrugs || []).map(function (o) { return { d: o, lots: o.lotsLeft || [], old: true }; }));
+    sources.forEach(function (src) {
+      var d = src.d;
+      (src.lots || []).forEach(function (l) {
         var e = expiryDay(l);
         if (e == null || !(l.count > 0.0001)) return;
         var first = addDays(e, 1);
-        var text = d.name + ' : ' + fmtNum(l.count) + (l.count > 1 ? ' comprimés' : ' comprimé') + (l.strength ? ' de ' + l.strength : '') + (l.count > 1 ? ' périmés' : ' périmé') + ' (' + fmtExpiry(l) + ')';
+        var text = d.name + (src.old ? ' (ancien traitement)' : '') + ' : ' + fmtNum(l.count) + (l.count > 1 ? ' comprimés' : ' comprimé') + (l.strength ? ' de ' + l.strength : '') + (l.count > 1 ? ' périmés' : ' périmé') + ' (' + fmtExpiry(l) + ')';
         var base = { drug: d, lot: l, count: l.count, expired: first <= today, text: text };
         for (var day = Math.max(first, today); day <= addDays(today, horizon); day = addDays(day, 1)) {
           out.push(Object.assign({ day: day, ts: atTime(day, set.time) }, base));
@@ -1307,7 +1310,13 @@
     var n = 0;
     (lots || []).forEach(function (x) {
       var d = (data.drugs || []).filter(function (y) { return y.id === x.drugId; })[0];
-      if (d && discardLot(d, x.lotId, now, data)) n++;
+      if (d) { if (discardLot(d, x.lotId, now, data)) n++; return; }
+      /* ancien médicament : on retire le lot de son stock à l'arrêt */
+      var o = (data.oldDrugs || []).filter(function (y) { return y.id === x.drugId; })[0];
+      if (!o || !o.lotsLeft) return;
+      var before = o.lotsLeft.length;
+      o.lotsLeft = o.lotsLeft.filter(function (l) { return l.id !== x.lotId; });
+      if (o.lotsLeft.length !== before) { o.stockLeft = lotsTotal(o.lotsLeft); n++; }
     });
     return n;
   }
@@ -1908,6 +1917,11 @@
       d.pharmacySettings = Object.assign(d.pharmacySettings, obj.pharmacySettings);
     }
     if (obj.causes && typeof obj.causes === 'object') d.causes = obj.causes;
+    if (obj.settings && typeof obj.settings === 'object') {
+      ['windowHours', 'model', 'ambiance', 'futureEntries', 'confirmPlanned'].forEach(function (k) {
+        if (obj.settings[k] !== undefined && obj.settings[k] !== null) d.settings[k] = obj.settings[k];
+      });
+    }
     if (isFinite(Number(obj.expiryMute)) && obj.expiryMute) d.expiryMute = Number(obj.expiryMute);
     if (Array.isArray(obj.planned)) d.planned = obj.planned.filter(function (x) {
       return x && KINDS.indexOf(x.kind) >= 0 && typeof x.ts === 'number' && isFinite(x.ts) && String(x.name || '').trim();

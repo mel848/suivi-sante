@@ -1508,6 +1508,29 @@
   }
 
   /* Anciens médicaments : traitements arrêtés, rangés avec toutes leurs informations */
+  /* Stock gardé d'un ancien médicament : une ligne par dosage, avec la péremption (pour être prévenu quand il faut le jeter) */
+  function openOldStock(d) {
+    var rows = [], list = h('div');
+    function add(l) {
+      var r = lotRow(l || { strength: d.strength }, d.strength, function () { rows.splice(rows.indexOf(r), 1); r.el.remove(); if (!rows.length) add(null); });
+      rows.push(r); list.appendChild(r.el);
+    }
+    ((d.lotsLeft && d.lotsLeft.length) ? d.lotsLeft : (d.stockLeft ? [{ count: d.stockLeft, strength: d.strength, expiry: '' }] : [null])).forEach(add);
+    openSheet('Stock gardé : ' + d.name, h('div', null,
+      h('p', { class: 'small muted', text: 'Tu ne prends plus ce médicament mais tu le gardes ? Indique ce qu’il te reste et la date de péremption : je te préviendrai quand il faudra le rapporter à la pharmacie.' }),
+      list,
+      h('button', { type: 'button', class: 'btn small', text: '+ Un autre dosage', onclick: function () { add(null); } }),
+      h('div', { class: 'actions' },
+        h('button', { type: 'button', class: 'btn primary', text: 'Enregistrer', onclick: function () {
+          var lots = rows.map(function (r) { return r.read(); }).filter(function (l) { return l.count > 0; })
+            .map(function (l) { return { id: l.id, count: l.count, strength: l.strength || d.strength || '', expiry: l.expiry }; });
+          d.lotsLeft = L.cleanLots(lots, d.strength);
+          d.stockLeft = d.lotsLeft.length ? L.lotsTotal(d.lotsLeft) : null;
+          if (save()) toast('Stock enregistré.');
+          closeSheet(); render();
+        } }))));
+  }
+
   function oldDrugsCard() {
     var list = (data.oldDrugs || []).slice().sort(function (a, b) { return b.stoppedAt - a.stoppedAt; });
     var card = h('div', { class: 'card' }, h('h2', { text: 'Anciens médicaments' }));
@@ -1522,6 +1545,12 @@
       if (d.action) lines.push(['Action', d.action]);
       lines.push(['Prises', d.slots.length ? L.posologyText(d) : L.cleanEvery(d.every) ? 'Prise ' + L.everyText(d) : 'Pris si besoin']);
       lines.push(['Stock à l’arrêt', d.stockLeft == null ? 'Non renseigné' : doseLabel(d.stockLeft) + (d.lotsLeft && d.lotsLeft.length > 1 ? ' (' + lotsText(d.lotsLeft) + ')' : '')]);
+      var today0 = startOfDay(Date.now());
+      (d.lotsLeft || []).forEach(function (l) {
+        var e = L.expiryDay(l);
+        if (e == null || !(l.count > 0)) return;
+        lines.push(['Péremption', L.fmtNum(l.count) + (l.strength ? ' de ' + l.strength : '') + (e < today0 ? ' : ⚠ périmé depuis ' : ' : jusqu’à fin ') + L.fmtExpiry(l)]);
+      });
       if (d.sideEffects && d.sideEffects.length) lines.push(['Effets indésirables', d.sideEffects.join(', ')]);
       if (d.note) lines.push(['Notes', d.note]);
       card.appendChild(h('details', { class: 'old-drug' },
@@ -1530,6 +1559,7 @@
         h('div', { class: 'old-body' },
           lines.map(function (l) { return h('div', { class: 'slot-line' }, h('span', { class: 'small muted', text: l[0] }), h('span', { class: 'small', style: 'text-align:right', text: l[1] })); }),
           h('div', { class: 'actions wrap' },
+            h('button', { class: 'btn small', type: 'button', text: 'Stock et péremption', onclick: function () { openOldStock(d); } }),
             h('button', { class: 'btn small', type: 'button', text: 'Reprendre ce traitement', onclick: function () {
               L.restoreDrug(data, d.id, Date.now());
               save(); render(); toast('Remis dans Mes traitements.');
@@ -1625,7 +1655,14 @@
 
     /* Sauvegarde */
     var exportBox = h('textarea', { readonly: true, id: 's-export', 'aria-label': 'Sauvegarde', style: 'min-height:80px' });
-    exportBox.value = JSON.stringify({ taken: data.taken, symptoms: data.symptoms, meds: data.meds, changes: data.changes, pharmacy: data.pharmacy, notes: data.notes, diseases: data.diseases, drugs: data.drugs, oldDrugs: data.oldDrugs, medInfo: data.medInfo, slots: data.slots, pharmacySettings: data.pharmacySettings, settings: { windowHours: data.settings.windowHours } });
+    /* Tout ce qu'il faut pour tout retrouver, y compris les réglages des rappels (heures, sons, répétitions, pharmacie…).
+       La clé de l'IA n'est pas dans la sauvegarde. */
+    exportBox.value = JSON.stringify({
+      taken: data.taken, symptoms: data.symptoms, meds: data.meds, changes: data.changes, diagnoses: data.diagnoses, pharmacy: data.pharmacy,
+      notes: data.notes, planned: data.planned, diseases: data.diseases, drugs: data.drugs, oldDrugs: data.oldDrugs, medInfo: data.medInfo,
+      slots: data.slots, pharmacySettings: data.pharmacySettings, expiryMute: data.expiryMute || null,
+      settings: { windowHours: data.settings.windowHours, model: data.settings.model, ambiance: data.settings.ambiance, futureEntries: data.settings.futureEntries, confirmPlanned: data.settings.confirmPlanned }
+    });
     var importBox = h('textarea', { id: 's-import', placeholder: 'Colle ici une sauvegarde à importer', 'aria-label': 'Importer une sauvegarde', style: 'min-height:80px' });
     var sizeTxt = exportBox.value.length.toLocaleString('fr-FR');
     var fileInput = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', hidden: true, 'aria-label': 'Choisir un fichier de sauvegarde' });
@@ -1642,7 +1679,7 @@
       h('h2', { text: 'Sauvegarde de tes données' }),
       h('p', { class: 'small muted', text: 'Tes données sont uniquement sur ce téléphone : si tu désinstalles l’application ou changes de téléphone, elles sont perdues. Copie ta sauvegarde de temps en temps et colle-la dans une note ou un mail à toi-même.' }),
       exportBox,
-      h('p', { class: 'small muted', text: 'Ta sauvegarde fait ' + sizeTxt + ' caractères. Certaines applis (notes, messagerie, clavier) coupent les longs textes : le plus sûr est de l’enregistrer dans un fichier.' }),
+      h('p', { class: 'small muted', text: 'Elle contient tout ton carnet, tes traitements et tes réglages de rappels (pas ta clé de l’IA). Ta sauvegarde fait ' + sizeTxt + ' caractères. Certaines applis (notes, messagerie, clavier) coupent les longs textes : le plus sûr est de l’enregistrer dans un fichier.' }),
       h('button', { class: 'btn primary block', type: 'button', text: 'Enregistrer dans un fichier', onclick: function () { saveBackupFile(exportBox.value); } }),
       h('div', { style: 'height:10px' }),
       h('button', {
@@ -2053,9 +2090,21 @@
       data[k].forEach(function (x) { have[x.id] = 1; });
       d[k].forEach(function (x) { if (!have[x.id]) { data[k].push(x); added++; } });
     });
+    /* réglages des rappels contenus dans la sauvegarde : repris pour ne pas avoir à tout refaire */
+    var restored = false;
+    if ((r.obj.slots || r.obj.pharmacySettings || r.obj.settings) &&
+        window.confirm('Cette sauvegarde contient aussi tes réglages de rappels (heures des prises, sons, répétitions, pharmacie, options). Les reprendre ?')) {
+      if (r.obj.slots) data.slots = d.slots;
+      if (r.obj.pharmacySettings) data.pharmacySettings = d.pharmacySettings;
+      if (r.obj.settings) ['windowHours', 'model', 'ambiance', 'futureEntries', 'confirmPlanned'].forEach(function (k) {
+        if (r.obj.settings[k] !== undefined && r.obj.settings[k] !== null) data.settings[k] = d.settings[k];
+      });
+      restored = true;
+      applyAmbiance();
+    }
     L.syncDiagnoses(data, Date.now());
     save();
-    toast(added + ' entrée(s) ajoutée(s).' + (r.cut ? ' (sauvegarde incomplète)' : ''));
+    toast(added + ' entrée(s) ajoutée(s).' + (restored ? ' Réglages des rappels repris.' : '') + (r.cut ? ' (sauvegarde incomplète)' : ''));
     var box = document.getElementById('s-import'); if (box) box.value = '';
     render();
   }

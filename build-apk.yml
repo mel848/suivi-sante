@@ -28,6 +28,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # Garde en mémoire les outils Android d'une compilation à l'autre :
+      # beaucoup moins de téléchargements, donc moins de refus « Too Many Requests » du serveur Maven
+      - name: Mémoriser les outils de compilation (Gradle)
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Installer les dépendances
         run: npm install
 
@@ -74,7 +79,13 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # Si le serveur Maven refuse temporairement (erreur 429), on attend et on réessaie (3 essais)
+          for i in 1 2 3; do
+            if ./gradlew assembleDebug --no-daemon; then exit 0; fi
+            echo "Échec n° $i : nouvel essai dans $((i * 90)) secondes"
+            sleep $((i * 90))
+          done
+          exit 1
 
       - name: Nommer le fichier
         run: cp android/app/build/outputs/apk/debug/app-debug.apk suivi-sante.apk

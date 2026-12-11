@@ -494,4 +494,19 @@ t('saisies prévues : rappel le moment venu, rien ne compte avant', function () 
   assert(L.parseChatResponse(raw, now, false).events[0].ts === now);
 });
 
+t('anciens médicaments : péremption vérifiée et « Fait » les retire', function () {
+  var D = L.emptyData();
+  D.oldDrugs.push({ id: 'o1', name: 'Tramadol', strength: '50 mg', stoppedAt: day(-60), slots: [], steps: [{ until: '', doses: {} }],
+    stockLeft: 12, lotsLeft: [{ id: 'a', strength: '50 mg', count: 8, expiry: L.ymd(day(-5)) }, { id: 'b', strength: '50 mg', count: 4, expiry: '2030-01' }] });
+  var b = L.expiryBanner(D, now);
+  assert(b && /Tramadol \(ancien traitement\) : 8 comprimés/.test(b.body));
+  assert.strictEqual(L.discardLots(D, b.extra.lots, now), 1);
+  assert.strictEqual(D.oldDrugs[0].stockLeft, 4);
+  assert.strictEqual(L.expiryBanner(D, now), null);
+  /* réglages des rappels dans la sauvegarde */
+  var N = L.normalizeImported({ slots: { morning: { time: '07:45', repeats: [10, 30] } }, settings: { confirmPlanned: false, apiKey: 'x' } });
+  assert.strictEqual(N.slots.morning.time, '07:45'); assert.deepStrictEqual(N.slots.morning.repeats, [10, 30]);
+  assert.strictEqual(N.settings.confirmPlanned, false); assert.strictEqual(N.settings.apiKey, undefined);
+});
+
 console.log(n + ' groupes de tests réussis');

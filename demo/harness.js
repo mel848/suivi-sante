@@ -88,6 +88,8 @@
 
   /* Notes, changements de traitement, pharmacie */
   D.notes.push({ id: nid('n'), name: 'Mauvaise nuit', ts: at(33, 7, 40), text: 'Réveillé trois fois.' });
+  D.oldDrugs = [{ id: 'old-tram', name: 'Tramadol', strength: '50 mg', action: 'Antidouleur', slots: [], steps: [{ until: '', doses: {} }],
+    stoppedAt: at(90, 12), stockLeft: 14, lotsLeft: [{ id: 'ot1', strength: '50 mg', count: 14, expiry: '' }], diseaseNames: [], sideEffects: [], note: 'Gardé au cas où.' }];
   D.planned = [
     { id: nid('p'), kind: 'note', name: 'Rendez-vous rhumatologue', ts: Date.now() + 2 * 86400000, text: 'Apporter les dernières prises de sang.' },
     { id: nid('p'), kind: 'pharmacy', name: 'Passage à la pharmacie', ts: Date.now() - 40 * 60000, rx: 'monthly', items: [], note: '' }

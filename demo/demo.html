@@ -2362,13 +2362,16 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
   function expiredReminders(data, now, horizonDays) {
     var out = [], set = data.pharmacySettings || defaultPharmacySettings();
     var today = startOfDay(now), horizon = horizonDays == null ? 7 : horizonDays;
-    (data.drugs || []).forEach(function (d) {
-      var lots = lotsAt(d, now, data);
-      (lots || []).forEach(function (l) {
+    /* traitements en cours (stock réel du moment) et anciens médicaments gardés « au cas où » (stock à l'arrêt) */
+    var sources = (data.drugs || []).map(function (d) { return { d: d, lots: lotsAt(d, now, data), old: false }; })
+      .concat((data.oldDrugs || []).map(function (o) { return { d: o, lots: o.lotsLeft || [], old: true }; }));
+    sources.forEach(function (src) {
+      var d = src.d;
+      (src.lots || []).forEach(function (l) {
         var e = expiryDay(l);
         if (e == null || !(l.count > 0.0001)) return;
         var first = addDays(e, 1);
-        var text = d.name + ' : ' + fmtNum(l.count) + (l.count > 1 ? ' comprimés' : ' comprimé') + (l.strength ? ' de ' + l.strength : '') + (l.count > 1 ? ' périmés' : ' périmé') + ' (' + fmtExpiry(l) + ')';
+        var text = d.name + (src.old ? ' (ancien traitement)' : '') + ' : ' + fmtNum(l.count) + (l.count > 1 ? ' comprimés' : ' comprimé') + (l.strength ? ' de ' + l.strength : '') + (l.count > 1 ? ' périmés' : ' périmé') + ' (' + fmtExpiry(l) + ')';
         var base = { drug: d, lot: l, count: l.count, expired: first <= today, text: text };
         for (var day = Math.max(first, today); day <= addDays(today, horizon); day = addDays(day, 1)) {
           out.push(Object.assign({ day: day, ts: atTime(day, set.time) }, base));
@@ -2408,7 +2411,13 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
     var n = 0;
     (lots || []).forEach(function (x) {
       var d = (data.drugs || []).filter(function (y) { return y.id === x.drugId; })[0];
-      if (d && discardLot(d, x.lotId, now, data)) n++;
+      if (d) { if (discardLot(d, x.lotId, now, data)) n++; return; }
+      /* ancien médicament : on retire le lot de son stock à l'arrêt */
+      var o = (data.oldDrugs || []).filter(function (y) { return y.id === x.drugId; })[0];
+      if (!o || !o.lotsLeft) return;
+      var before = o.lotsLeft.length;
+      o.lotsLeft = o.lotsLeft.filter(function (l) { return l.id !== x.lotId; });
+      if (o.lotsLeft.length !== before) { o.stockLeft = lotsTotal(o.lotsLeft); n++; }
     });
     return n;
   }
@@ -3009,6 +3018,11 @@ body { max-width: var(--col); margin: 0 auto; box-shadow: 0 0 0 1px var(--line);
       d.pharmacySettings = Object.assign(d.pharmacySettings, obj.pharmacySettings);
     }
     if (obj.causes && typeof obj.causes === 'object') d.causes = obj.causes;
+    if (obj.settings && typeof obj.settings === 'object') {
+      ['windowHours', 'model', 'ambiance', 'futureEntries', 'confirmPlanned'].forEach(function (k) {
+        if (obj.settings[k] !== undefined && obj.settings[k] !== null) d.settings[k] = obj.settings[k];
+      });
+    }
     if (isFinite(Number(obj.expiryMute)) && obj.expiryMute) d.expiryMute = Number(obj.expiryMute);
     if (Array.isArray(obj.planned)) d.planned = obj.planned.filter(function (x) {
       return x && KINDS.indexOf(x.kind) >= 0 && typeof x.ts === 'number' && isFinite(x.ts) && String(x.name || '').trim();
@@ -3625,6 +3639,8 @@ window.SUIVI_IMG = {
 
   /* Notes, changements de traitement, pharmacie */
   D.notes.push({ id: nid('n'), name: 'Mauvaise nuit', ts: at(33, 7, 40), text: 'Réveillé trois fois.' });
+  D.oldDrugs = [{ id: 'old-tram', name: 'Tramadol', strength: '50 mg', action: 'Antidouleur', slots: [], steps: [{ until: '', doses: {} }],
+    stoppedAt: at(90, 12), stockLeft: 14, lotsLeft: [{ id: 'ot1', strength: '50 mg', count: 14, expiry: '' }], diseaseNames: [], sideEffects: [], note: 'Gardé au cas où.' }];
   D.planned = [
     { id: nid('p'), kind: 'note', name: 'Rendez-vous rhumatologue', ts: Date.now() + 2 * 86400000, text: 'Apporter les dernières prises de sang.' },
     { id: nid('p'), kind: 'pharmacy', name: 'Passage à la pharmacie', ts: Date.now() - 40 * 60000, rx: 'monthly', items: [], note: '' }
@@ -5214,6 +5230,29 @@ window.SUIVI_IMG = {
   }
 
   /* Anciens médicaments : traitements arrêtés, rangés avec toutes leurs informations */
+  /* Stock gardé d'un ancien médicament : une ligne par dosage, avec la péremption (pour être prévenu quand il faut le jeter) */
+  function openOldStock(d) {
+    var rows = [], list = h('div');
+    function add(l) {
+      var r = lotRow(l || { strength: d.strength }, d.strength, function () { rows.splice(rows.indexOf(r), 1); r.el.remove(); if (!rows.length) add(null); });
+      rows.push(r); list.appendChild(r.el);
+    }
+    ((d.lotsLeft && d.lotsLeft.length) ? d.lotsLeft : (d.stockLeft ? [{ count: d.stockLeft, strength: d.strength, expiry: '' }] : [null])).forEach(add);
+    openSheet('Stock gardé : ' + d.name, h('div', null,
+      h('p', { class: 'small muted', text: 'Tu ne prends plus ce médicament mais tu le gardes ? Indique ce qu’il te reste et la date de péremption : je te préviendrai quand il faudra le rapporter à la pharmacie.' }),
+      list,
+      h('button', { type: 'button', class: 'btn small', text: '+ Un autre dosage', onclick: function () { add(null); } }),
+      h('div', { class: 'actions' },
+        h('button', { type: 'button', class: 'btn primary', text: 'Enregistrer', onclick: function () {
+          var lots = rows.map(function (r) { return r.read(); }).filter(function (l) { return l.count > 0; })
+            .map(function (l) { return { id: l.id, count: l.count, strength: l.strength || d.strength || '', expiry: l.expiry }; });
+          d.lotsLeft = L.cleanLots(lots, d.strength);
+          d.stockLeft = d.lotsLeft.length ? L.lotsTotal(d.lotsLeft) : null;
+          if (save()) toast('Stock enregistré.');
+          closeSheet(); render();
+        } }))));
+  }
+
   function oldDrugsCard() {
     var list = (data.oldDrugs || []).slice().sort(function (a, b) { return b.stoppedAt - a.stoppedAt; });
     var card = h('div', { class: 'card' }, h('h2', { text: 'Anciens médicaments' }));
@@ -5228,6 +5267,12 @@ window.SUIVI_IMG = {
       if (d.action) lines.push(['Action', d.action]);
       lines.push(['Prises', d.slots.length ? L.posologyText(d) : L.cleanEvery(d.every) ? 'Prise ' + L.everyText(d) : 'Pris si besoin']);
       lines.push(['Stock à l’arrêt', d.stockLeft == null ? 'Non renseigné' : doseLabel(d.stockLeft) + (d.lotsLeft && d.lotsLeft.length > 1 ? ' (' + lotsText(d.lotsLeft) + ')' : '')]);
+      var today0 = startOfDay(Date.now());
+      (d.lotsLeft || []).forEach(function (l) {
+        var e = L.expiryDay(l);
+        if (e == null || !(l.count > 0)) return;
+        lines.push(['Péremption', L.fmtNum(l.count) + (l.strength ? ' de ' + l.strength : '') + (e < today0 ? ' : ⚠ périmé depuis ' : ' : jusqu’à fin ') + L.fmtExpiry(l)]);
+      });
       if (d.sideEffects && d.sideEffects.length) lines.push(['Effets indésirables', d.sideEffects.join(', ')]);
       if (d.note) lines.push(['Notes', d.note]);
       card.appendChild(h('details', { class: 'old-drug' },
@@ -5236,6 +5281,7 @@ window.SUIVI_IMG = {
         h('div', { class: 'old-body' },
           lines.map(function (l) { return h('div', { class: 'slot-line' }, h('span', { class: 'small muted', text: l[0] }), h('span', { class: 'small', style: 'text-align:right', text: l[1] })); }),
           h('div', { class: 'actions wrap' },
+            h('button', { class: 'btn small', type: 'button', text: 'Stock et péremption', onclick: function () { openOldStock(d); } }),
             h('button', { class: 'btn small', type: 'button', text: 'Reprendre ce traitement', onclick: function () {
               L.restoreDrug(data, d.id, Date.now());
               save(); render(); toast('Remis dans Mes traitements.');
@@ -5331,7 +5377,14 @@ window.SUIVI_IMG = {
 
     /* Sauvegarde */
     var exportBox = h('textarea', { readonly: true, id: 's-export', 'aria-label': 'Sauvegarde', style: 'min-height:80px' });
-    exportBox.value = JSON.stringify({ taken: data.taken, symptoms: data.symptoms, meds: data.meds, changes: data.changes, pharmacy: data.pharmacy, notes: data.notes, diseases: data.diseases, drugs: data.drugs, oldDrugs: data.oldDrugs, medInfo: data.medInfo, slots: data.slots, pharmacySettings: data.pharmacySettings, settings: { windowHours: data.settings.windowHours } });
+    /* Tout ce qu'il faut pour tout retrouver, y compris les réglages des rappels (heures, sons, répétitions, pharmacie…).
+       La clé de l'IA n'est pas dans la sauvegarde. */
+    exportBox.value = JSON.stringify({
+      taken: data.taken, symptoms: data.symptoms, meds: data.meds, changes: data.changes, diagnoses: data.diagnoses, pharmacy: data.pharmacy,
+      notes: data.notes, planned: data.planned, diseases: data.diseases, drugs: data.drugs, oldDrugs: data.oldDrugs, medInfo: data.medInfo,
+      slots: data.slots, pharmacySettings: data.pharmacySettings, expiryMute: data.expiryMute || null,
+      settings: { windowHours: data.settings.windowHours, model: data.settings.model, ambiance: data.settings.ambiance, futureEntries: data.settings.futureEntries, confirmPlanned: data.settings.confirmPlanned }
+    });
     var importBox = h('textarea', { id: 's-import', placeholder: 'Colle ici une sauvegarde à importer', 'aria-label': 'Importer une sauvegarde', style: 'min-height:80px' });
     var sizeTxt = exportBox.value.length.toLocaleString('fr-FR');
     var fileInput = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', hidden: true, 'aria-label': 'Choisir un fichier de sauvegarde' });
@@ -5348,7 +5401,7 @@ window.SUIVI_IMG = {
       h('h2', { text: 'Sauvegarde de tes données' }),
       h('p', { class: 'small muted', text: 'Tes données sont uniquement sur ce téléphone : si tu désinstalles l’application ou changes de téléphone, elles sont perdues. Copie ta sauvegarde de temps en temps et colle-la dans une note ou un mail à toi-même.' }),
       exportBox,
-      h('p', { class: 'small muted', text: 'Ta sauvegarde fait ' + sizeTxt + ' caractères. Certaines applis (notes, messagerie, clavier) coupent les longs textes : le plus sûr est de l’enregistrer dans un fichier.' }),
+      h('p', { class: 'small muted', text: 'Elle contient tout ton carnet, tes traitements et tes réglages de rappels (pas ta clé de l’IA). Ta sauvegarde fait ' + sizeTxt + ' caractères. Certaines applis (notes, messagerie, clavier) coupent les longs textes : le plus sûr est de l’enregistrer dans un fichier.' }),
       h('button', { class: 'btn primary block', type: 'button', text: 'Enregistrer dans un fichier', onclick: function () { saveBackupFile(exportBox.value); } }),
       h('div', { style: 'height:10px' }),
       h('button', {
@@ -5759,9 +5812,21 @@ window.SUIVI_IMG = {
       data[k].forEach(function (x) { have[x.id] = 1; });
       d[k].forEach(function (x) { if (!have[x.id]) { data[k].push(x); added++; } });
     });
+    /* réglages des rappels contenus dans la sauvegarde : repris pour ne pas avoir à tout refaire */
+    var restored = false;
+    if ((r.obj.slots || r.obj.pharmacySettings || r.obj.settings) &&
+        window.confirm('Cette sauvegarde contient aussi tes réglages de rappels (heures des prises, sons, répétitions, pharmacie, options). Les reprendre ?')) {
+      if (r.obj.slots) data.slots = d.slots;
+      if (r.obj.pharmacySettings) data.pharmacySettings = d.pharmacySettings;
+      if (r.obj.settings) ['windowHours', 'model', 'ambiance', 'futureEntries', 'confirmPlanned'].forEach(function (k) {
+        if (r.obj.settings[k] !== undefined && r.obj.settings[k] !== null) data.settings[k] = d.settings[k];
+      });
+      restored = true;
+      applyAmbiance();
+    }
     L.syncDiagnoses(data, Date.now());
     save();
-    toast(added + ' entrée(s) ajoutée(s).' + (r.cut ? ' (sauvegarde incomplète)' : ''));
+    toast(added + ' entrée(s) ajoutée(s).' + (restored ? ' Réglages des rappels repris.' : '') + (r.cut ? ' (sauvegarde incomplète)' : ''));
     var box = document.getElementById('s-import'); if (box) box.value = '';
     render();
   }
