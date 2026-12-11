@@ -751,7 +751,7 @@
           if (plan) take = planText(d, st, dose, plan, tmp);
         } else if (plan) take = planText(d, st, dose, plan, fc.lots);
       }
-      out.push({ drug: d, dose: dose, label: (st && st.dose) || '', take: take });
+      out.push({ drug: d, dose: dose, label: (st && st.dose) || '', take: take, mgText: doseAmountText(d, dose) });
     });
     return out;
   }
@@ -1084,17 +1084,27 @@
     var drugMg = strengthMg(drug.strength);
     if (groups.length === 1 && !(st && st.dose)) {
       var g = groups[0];
-      if (g.mg == null || drugMg == null || Math.abs(g.mg - drugMg) < 1e-6) return '';
+      if (g.mg == null || drugMg == null) return '';
+      if (Math.abs(g.mg - drugMg) < 1e-6 && g.n === n && Math.abs(n - 1) < 1e-6) return '';
     }
     if (groups.length === 1 && groups[0].n === 1 && groups[0].strength) return groups[0].strength;
     groups.sort(function (a, b) { return (b.mg || 0) - (a.mg || 0); });
     return groups.map(function (g) { return fmtCount(g.n) + '×' + (g.strength || 'comprimé'); }).join(' + ');
   }
 
+  /* Dose en toutes lettres : n × dosage du traitement (ex. 1 × « 150 mg » -> « 150 mg », 0,5 × « 75 µg » -> « 37,5 µg ») */
+  function doseAmountText(drug, n) {
+    var m = /^\s*([0-9]+(?:[.,][0-9]+)?)\s*(mg|g|µg|μg|mcg|ug)\b/i.exec(String(drug && drug.strength || ''));
+    if (!m || !(n > 0)) return '';
+    var v = Math.round(Number(m[1].replace(',', '.')) * n * 1000) / 1000;
+    return cleanStrength(String(v).replace('.', ',') + ' ' + m[2]);
+  }
+
   /* Libellé de dose d'une ligne de slotDrugs */
   function doseShown(x) {
     if (x.take) return x.take;
     if (x.label) return x.label;
+    if (x.mgText) return x.mgText;
     return fmtNum(x.dose);
   }
 
@@ -2012,6 +2022,7 @@
     planIntake: planIntake,
     planText: planText,
     doseShown: doseShown,
+    doseAmountText: doseAmountText,
     strengthMg: strengthMg,
     cleanStrength: cleanStrength,
     cleanLots: cleanLots,

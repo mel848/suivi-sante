@@ -294,7 +294,7 @@ t('péremption : un lot périmé n’est plus compté', function () {
 t('ancien stock (sans lots) toujours lu', function () {
   var d = L.newDrug({ name: 'W', strength: '50 mg', slots: ['morning'], steps: [{ until: '', doses: { morning: 0.5 } }], stock: { count: 10, asOf: day(-1) } });
   assert.strictEqual(L.stockInfo(d, now, L.emptyData()).daysLeft, 20);
-  assert.strictEqual(L.slotDrugs({ drugs: [d] }, 'morning', day(0), now)[0].take, '');
+  assert.strictEqual(L.slotDrugs({ drugs: [d] }, 'morning', day(0), now)[0].take, '½×50 mg');
   var N = L.normalizeImported({ drugs: [{ name: 'A', strength: '5 mg', stock: { asOf: 1, lots: [{ strength: '5mg', count: '3', expiry: 'bad' }] } }] });
   assert.strictEqual(N.drugs[0].stock.count, 3);
   assert.strictEqual(N.drugs[0].stock.lots[0].strength, '5 mg');

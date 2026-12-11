@@ -28,7 +28,7 @@
     selDay: L.startOfDay(Date.now()),
     chat: loadChat(),
     chatBusy: false,
-    stickBottom: true,
+    stickBottom: false,
     scrollPanel: false,
     animate: true
   };
@@ -1908,10 +1908,12 @@
   function strengthInput(value, fallback) {
     var m = /^\s*([0-9]+(?:[.,][0-9]+)?)\s*(.*?)\s*$/.exec(value || fallback || '');
     var u0 = m && m[2] ? (m[2] === 'mcg' ? 'µg' : m[2]) : 'mg';
-    var n = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: m ? m[1].replace(',', '.') : '', placeholder: 'mg', 'aria-label': 'Dosage du comprimé' });
+    var n = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: m ? m[1].replace(',', '.') : '', placeholder: 'Dosage', 'aria-label': 'Dosage du comprimé' });
     var u = h('select', { 'aria-label': 'Unité' }, STRENGTH_UNITS.concat(STRENGTH_UNITS.indexOf(u0) < 0 ? [u0] : []).map(function (x) {
       var o = h('option', { value: x, text: x }); if (x === u0) o.selected = true; return o;
     }));
+    n.placeholder = 'en ' + u0;
+    u.addEventListener('change', function () { n.placeholder = 'en ' + u.value; });
     return {
       el: h('div', { class: 'strength-row' }, n, u), num: n, unit: u,
       get: function () { var t = n.value.trim(); return t === '' ? '' : L.cleanStrength(t.replace('.', ',') + ' ' + u.value); }
@@ -2266,6 +2268,8 @@
   var MODE_LABEL = { sound: 'avec son', silent: 'silencieux' };
 
   function doseLabel(n) { return L.fmtNum(n) + (n > 1 ? ' comprimés' : ' comprimé'); }
+  /* Ce qu'il faut prendre : composé avec le stock (« 1×100 mg + 1×50 mg »), sinon la dose (« 150 mg »), sinon des comprimés */
+  function doseText(x) { return x.take || x.label || x.mgText || doseLabel(x.dose); }
 
   /* "50 de 20 mg · 30 de 10 mg" */
   function lotsText(lots) {
@@ -2311,7 +2315,7 @@
       list.forEach(function (x) {
         card.appendChild(h('div', { class: 'slot-line' },
           h('span', { class: 'nm', text: x.drug.name + (x.drug.strength ? ' ' + x.drug.strength : '') }),
-          h('span', { class: 'small muted', text: x.take || x.label || doseLabel(x.dose) })));
+          h('span', { class: 'small muted', text: doseText(x) })));
       });
       if (list.length) {
         var done = L.takenOn(data, k, today);
@@ -2347,7 +2351,7 @@
       if (d.steps.length > 1) card.appendChild(h('div', { class: 'small muted', text: 'Prise progressive en ' + d.steps.length + ' étapes' }));
       var todayParts = L.SLOT_KEYS.map(function (k) {
         var x = L.slotDrugs({ drugs: [d], taken: data.taken, meds: data.meds }, k, today, now).filter(function (y) { return y.drug === d; })[0];
-        return x ? L.SLOT_SHORT[k] + ' ' + (x.take || x.label || doseLabel(x.dose)) : null;
+        return x ? L.SLOT_SHORT[k] + ' ' + (doseText(x)) : null;
       }).filter(Boolean);
       if (todayParts.length && (d.steps.length > 1 || todayParts.some(function (t) { return /×/.test(t); }))) {
         card.appendChild(h('div', { class: 'small', text: 'Aujourd’hui : ' + todayParts.join(' · ') }));
@@ -2573,7 +2577,7 @@
     var sNum = sm ? sm[1].replace(',', '.') : '';
     var sUnit = sm ? (sm[2] === 'mcg' ? 'µg' : sm[2]) : 'mg';
     var sRaw = d.strength && !sm ? d.strength : '';
-    var strNum = h('input', { type: 'number', id: 'm-strength', inputmode: 'decimal', min: '0', step: 'any', value: sNum, placeholder: 'Ex. 50', autocomplete: 'off', 'aria-label': 'Dosage du comprimé' });
+    var strNum = h('input', { type: 'number', id: 'm-strength', inputmode: 'decimal', min: '0', step: 'any', value: sNum, placeholder: 'Ex. 50', autocomplete: 'off', 'aria-label': 'Dose par prise' });
     var unitSel = h('select', { id: 'm-unit', 'aria-label': 'Unité du dosage' },
       UNITS.concat(sUnit && UNITS.indexOf(sUnit) < 0 ? [sUnit] : []).map(function (u) {
         var o = h('option', { value: u, text: u }); if (u === (sUnit || 'mg')) o.selected = true; return o;
@@ -2660,6 +2664,23 @@
     function ensureDoses() {
       steps.forEach(function (st) { slots.forEach(function (k) { if (st.doses[k] == null) st.doses[k] = 1; }); });
     }
+    /* Dose connue (ex. 150 mg) : on règle la dose de chaque prise dans cette unité ; le stock dit combien de comprimés */
+    function strengthParts() {
+      var v = num(strNum.value);
+      return v && v > 0 ? { v: v, u: unitSel.value } : null;
+    }
+    function doseMgInputs(st, sp) {
+      var row = h('div', { class: 'dose-grid' });
+      L.SLOT_KEYS.forEach(function (k) {
+        if (slots.indexOf(k) < 0) return;
+        var cur = st.doses[k] != null ? st.doses[k] : 1;
+        var inp = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: String(Math.round(cur * sp.v * 1000) / 1000), 'aria-label': 'Dose ' + L.SLOT_SHORT[k] });
+        inp.addEventListener('input', function () { var n = num(inp.value); var p = strengthParts(); st.doses[k] = n == null || !p ? 0 : n / p.v; });
+        row.appendChild(h('label', { class: 'dose-cell' }, h('span', { class: 'small muted', text: L.SLOT_SHORT[k][0].toUpperCase() + L.SLOT_SHORT[k].slice(1) }),
+          h('span', { class: 'strength-row' }, inp, h('span', { class: 'unit-tag', text: sp.u }))));
+      });
+      return row;
+    }
     function doseInputs(st) {
       var row = h('div', { class: 'dose-grid' });
       L.SLOT_KEYS.forEach(function (k) {
@@ -2715,7 +2736,14 @@
         drawPoso();
       })));
       if (mode === 'fixed') {
-        poso.appendChild(field('Comprimés par prise', doseInputs(steps[0])));
+        var sp = strengthParts();
+        if (!sp) { poso.appendChild(field('Comprimés par prise', doseInputs(steps[0]), 'Indique la dose par prise plus haut : l’appli calculera elle-même les comprimés avec ton stock.')); return; }
+        var same = slots.every(function (k) { return Math.abs((steps[0].doses[k] != null ? steps[0].doses[k] : 1) - 1) < 1e-9; });
+        if (slots.length === 1 && same) {
+          poso.appendChild(h('p', { class: 'small muted', text: 'À chaque prise : ' + L.fmtNum(sp.v) + ' ' + sp.u + '. Le nombre de comprimés est calculé avec ton stock.' }));
+          return;
+        }
+        poso.appendChild(field('Dose par prise', doseMgInputs(steps[0], sp), 'Une dose différente selon la prise si besoin. Le nombre de comprimés est calculé avec ton stock.'));
         return;
       }
       poso.appendChild(h('p', { class: 'small muted', text: 'Pour un début de traitement : indique chaque dose et jusqu’à quelle date elle dure. La dernière étape n’a pas de date de fin.' }));
@@ -2726,7 +2754,7 @@
           steps.length > 2 || !last ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Retirer l’étape ' + (i + 1), text: '✕', onclick: function () {
             steps.splice(i, 1); steps[steps.length - 1].until = ''; if (steps.length < 2) mode = 'fixed'; drawPoso();
           } }) : null));
-        card.appendChild(field('Dose par prise', doseAmountInput(st), 'Compté comme une gélule par prise pour le stock.'));
+        card.appendChild(field('Dose par prise', doseAmountInput(st), 'Le nombre de comprimés est calculé avec ton stock.'));
         if (!last) {
           var u = h('input', { type: 'date', value: st.until, 'aria-label': 'Jusqu’au (inclus)' });
           u.addEventListener('input', function () { st.until = u.value; });
@@ -2743,7 +2771,19 @@
       } }));
     }
     ensureDoses();
+    /* ancien réglage « 2 comprimés de 50 mg » partout : devient « 100 mg par prise » */
+    (function () {
+      var sp = strengthParts();
+      if (!sp || mode !== 'fixed' || !slots.length) return;
+      var n0 = steps[0].doses[slots[0]];
+      if (n0 > 0 && Math.abs(n0 - 1) > 1e-9 && slots.every(function (k) { return Math.abs(steps[0].doses[k] - n0) < 1e-9; })) {
+        strNum.value = String(Math.round(sp.v * n0 * 1000) / 1000);
+        slots.forEach(function (k) { steps[0].doses[k] = 1; });
+      }
+    })();
     drawPoso();
+    strNum.addEventListener('change', function () { if (mode === 'fixed') drawPoso(); });
+    unitSel.addEventListener('change', function () { if (mode === 'fixed') drawPoso(); });
 
     /* Prise intermittente : « tous les [n] [jours|semaines|mois|ans] » */
     var everyBox = h('div', { class: 'every-box' });
@@ -2814,7 +2854,7 @@
       art.el,
       aiBtn,
       h('div', { style: 'height:12px' }),
-      field('Dosage du comprimé (facultatif)', strength.el),
+      field('Dose par prise (facultatif)', strength.el, 'La dose prescrite à chaque prise. Le nombre de comprimés est calculé avec ton stock (ex. 150 mg = 1×100 mg + 1×50 mg).'),
       field('Action du médicament (facultatif)', h('div', null, action, actionChips)),
       field('Pour quelle(s) maladie(s) ? (facultatif)', diseaseBox),
       poso,
@@ -2897,10 +2937,49 @@
   function go(tab) {
     ui.tab = tab;
     ui.animate = true;
-    if (tab === 'chat') ui.stickBottom = true;
     render();
-    if (tab !== 'chat') window.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+    updateJump();
   }
+
+  /* ---------- Accueil : flèche « aller en bas / revenir en haut » + nombre d'alertes ---------- */
+  var jumpBtn = h('button', { class: 'jump-btn', type: 'button', hidden: true, 'aria-label': 'Aller en bas' });
+  document.body.appendChild(jumpBtn);
+  function atBottom() { return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80; }
+  function alertCount() { return document.querySelectorAll('#view .alert-banner').length; }
+  function updateJump() {
+    var chatOn = ui.tab === 'chat';
+    var scrollable = document.documentElement.scrollHeight > window.innerHeight + 120;
+    jumpBtn.hidden = !chatOn || !scrollable;
+    if (jumpBtn.hidden) return;
+    var up = atBottom();
+    var n = alertCount();
+    jumpBtn.dataset.dir = up ? 'up' : 'down';
+    jumpBtn.setAttribute('aria-label', up ? 'Revenir en haut' + (n ? ' (' + n + (n > 1 ? ' alertes)' : ' alerte)') : '') : 'Aller en bas de la conversation');
+    jumpBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (up ? 'M12 19V5M5 12l7-7 7 7' : 'M12 5v14M5 12l7 7 7-7') + '"/></svg>';
+    if (up && n) jumpBtn.appendChild(h('span', { class: 'jb-count', text: String(n) }));
+  }
+  jumpBtn.addEventListener('click', function () {
+    if (jumpBtn.dataset.dir === 'up') window.scrollTo({ top: 0, behavior: 'smooth' });
+    else window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+  });
+  var jumpTick = false;
+  window.addEventListener('scroll', function () {
+    if (jumpTick) return;
+    jumpTick = true;
+    requestAnimationFrame(function () { jumpTick = false; updateJump(); });
+  }, { passive: true });
+  window.addEventListener('resize', function () { updateJump(); });
+  /* Retour dans l'appli après un moment : alertes à jour et accueil en haut, pour voir les bannières */
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 2 * 60000 && !document.querySelector('.sheet-wrap:not([hidden]), .sheet.open')) {
+      render();
+      if (ui.tab === 'chat') window.scrollTo(0, 0);
+      updateJump();
+    }
+  });
 
   var AMBIANCES = [
     { id: 'nuit', name: 'Nuit néon', c: '#6d7dff' },
@@ -2954,6 +3033,7 @@
     } else {
       window.scrollTo(0, scroll);
     }
+    if (typeof updateJump === 'function') setTimeout(updateJump, 0);
   }
 
   document.getElementById('tabbar').addEventListener('click', function (e) {

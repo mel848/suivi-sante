@@ -1007,3 +1007,16 @@ input[type="search"] { width: 100%; box-sizing: border-box; padding: 12px 14px; 
 .badge.planned { margin-left: 6px; background: var(--accent-soft-0, rgba(109,125,255,.2)); color: var(--accent); }
 .plan-actions { margin-top: 12px; }
 .plan-actions .btn { flex: 1; }
+.unit-tag { display: inline-flex; align-items: center; padding: 0 10px; color: var(--muted); font-weight: 600; flex: none; }
+.dose-cell .strength-row input { min-width: 0; }
+
+/* Accueil : bouton flèche pour aller en bas (conversation) ou en haut (alertes) */
+.jump-btn { position: fixed; right: max(14px, calc(50% - var(--col) / 2 + 14px)); bottom: calc(var(--tab-h) + var(--composer-h, 130px) + env(safe-area-inset-bottom, 0px) + 12px);
+  z-index: 10; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 20px rgba(0,0,0,.35); cursor: pointer; }
+.jump-btn[hidden] { display: none; }
+.jump-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.jump-btn .jb-count { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  background: rgba(228,60,128,.95); color: #fff; font-size: .75rem; font-weight: 800; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 10px rgba(215,50,125,.6); border: 1px solid rgba(255,190,215,.8); }
+[data-ambiance="nuit"] .jump-btn { background: rgba(20,26,66,.85); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-color: rgba(140,150,255,.35); }
