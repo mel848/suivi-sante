@@ -6124,7 +6124,7 @@ window.SUIVI_IMG = {
     }));
     function readEvery() { every = L.cleanRxEvery({ n: evN.value, unit: evU.value }); drawPreview(); }
     evN.addEventListener('input', readEvery); evU.addEventListener('change', readEvery);
-    var otherBox = h('div', { class: 'every-row' }, h('span', { text: 'Tous les' }), evN, evU);
+    var otherBox = h('div', { class: 'every-row' }, h('span', { text: 'Ordonnance de' }), evN, evU);
     otherBox.style.display = rx === 'custom' ? '' : 'none';
     var rxSeg = h('div', null, segmented([['monthly', 'Mensuelle'], ['quarterly', 'Trimestrielle'], ['custom', 'Autre']], rx, function (val) {
       rx = val; otherBox.style.display = rx === 'custom' ? '' : 'none'; drawPreview();
