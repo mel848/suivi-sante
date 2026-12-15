@@ -125,7 +125,7 @@
   /* Identifiants fixes par prise et par jour : on sait toujours retrouver TOUTES les notifications d'une prise,
      qu'elles soient encore à venir ou déjà affichées.
      100000 + jour * 100 + prise * 25 + n° du rappel (0 = premier, 1… = répétitions, 24 = rappel reporté) */
-  var SLOTS = ['morning', 'noon', 'evening'];
+  var SLOTS = ['morning', 'noon', 'evening', 'bedtime']; /* l'ordre fixe les numéros de notification : ajouter à la fin */
   var SNOOZE_IDX = 24;
   function slotBase(slot, day) {
     var s = SLOTS.indexOf(slot);

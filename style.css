@@ -1067,3 +1067,28 @@ details.stock-fold[open] > summary::after { transform: rotate(90deg); }
 details.exp-fold > summary { display: block; min-height: 0; font-weight: 400; }
 details.card.chart-fold > summary { flex-direction: column; align-items: stretch; gap: 2px; }
 details.card.chart-fold > summary .med-head h3 { font-size: 1.05rem; }
+/* suggestions avec croix */
+.chip.chip-del { padding: 0; gap: 0; cursor: default; }
+.chip-del .chip-txt { background: none; border: 0; color: inherit; font: inherit; padding: 6px 4px 6px 12px; min-height: 36px; cursor: pointer; }
+.chip-del .chip-x { background: none; border: 0; color: var(--muted); font-size: 1.15rem; line-height: 1; padding: 6px 12px 6px 6px; min-height: 36px; cursor: pointer; }
+.chip-del .chip-x:active { color: var(--ink); }
+/* Évolution des symptômes : barres de part et d'autre d'un axe central */
+.trend-legend { display: flex; justify-content: space-between; margin: 12px 0 4px; }
+.trend-legend .down { color: #5fd6a4; } .trend-legend .up { color: #ff6f9a; }
+.trend-row { padding: 8px 0; border-top: 1px solid var(--line); }
+.trend-row:first-of-type { border-top: 0; }
+.tr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.tr-name { font-weight: 650; }
+.tr-val { font-weight: 800; font-variant-numeric: tabular-nums; }
+.trend-row.up .tr-val { color: #ff6f9a; } .trend-row.down .tr-val { color: #5fd6a4; }
+.tr-track { display: flex; height: 10px; margin: 6px 0 4px; }
+.tr-half { flex: 1; display: flex; background: rgba(127,127,160,.14); }
+.tr-half.left { justify-content: flex-end; border-radius: 6px 0 0 6px; border-right: 2px solid var(--muted); }
+.tr-half.right { border-radius: 0 6px 6px 0; }
+.tr-half i { display: block; height: 100%; }
+.tr-half.left i { background: linear-gradient(270deg, #5fd6a4, #3fb98a); border-radius: 6px 0 0 6px; }
+.tr-half.right i { background: linear-gradient(90deg, #ff6f9a, #e8347a); border-radius: 0 6px 6px 0; }
+/* Délivrance « Autre » : nombre + unité */
+.every-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.every-row .every-n { width: 84px; text-align: center; }
+.every-row .every-u { flex: 1; }

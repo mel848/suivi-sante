@@ -49,8 +49,8 @@
       steps: [{ until: '', doses: { morning: 1 } }], stock: { count: 28, asOf: at(8, 11) }, sideEffects: KB_DRUGS.esomeprazole.sideEffects }),
     drug({ id: 'd-alp', name: 'Alprazolam', strength: '0,25 mg', action: 'Anxiolytique', diseaseIds: ['m-anx'], slots: ['evening'],
       steps: [{ until: '', doses: { evening: 1 } }], stock: { asOf: at(8, 11), lots: [{ id: 'a1', strength: '0,25 mg', count: 30, expiry: '' }, { id: 'a2', strength: '0,25 mg', count: 6, expiry: '2026-11' }] }, sideEffects: KB_DRUGS.alprazolam.sideEffects }),
-    drug({ id: 'd-mel', name: 'Mélatonine', strength: '1 mg', action: 'Aide au sommeil', diseaseIds: [], slots: ['evening'],
-      steps: [{ until: '', doses: { evening: 1 } }], stock: { count: 10, asOf: at(8, 11) }, sideEffects: KB_DRUGS.melatonine.sideEffects }),
+    drug({ id: 'd-mel', name: 'Mélatonine', strength: '1 mg', action: 'Aide au sommeil', diseaseIds: [], slots: ['bedtime'],
+      steps: [{ until: '', doses: { bedtime: 1 } }], stock: { count: 10, asOf: at(8, 11) }, sideEffects: KB_DRUGS.melatonine.sideEffects }),
     drug({ id: 'd-dol', name: 'Doliprane', strength: '1 g', action: 'Antidouleur', diseaseIds: ['m-mig'], slots: [], steps: [{ until: '', doses: {} }], stock: { count: 16, asOf: at(20, 11) }, sideEffects: KB_DRUGS.doliprane.sideEffects })
   ];
   D.medInfo = {
@@ -59,6 +59,7 @@
   };
   D.slots.morning.notify = true; D.slots.morning.time = '08:00'; D.slots.morning.sound = 'carillon';
   D.slots.noon.enabled = true; D.slots.noon.notify = true; D.slots.noon.time = '12:30'; D.slots.noon.repeats = [10, 30];
+  D.slots.bedtime.enabled = true; D.slots.bedtime.notify = true; D.slots.bedtime.time = '22:45';
   D.slots.evening.notify = true; D.slots.evening.time = '20:30'; D.slots.evening.mode = 'silent';
 
   /* Maux de tête (15) : 8 fois ibuprofène, 7 fois Doliprane */

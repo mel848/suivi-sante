@@ -38,17 +38,18 @@ t('stock bas et traitement terminé', function () {
   assert.strictEqual(L.stockInfo(L.newDrug({ name: 'W' }), now), null);
 });
 
-t('rappels de pharmacie 21 / 80 jours', function () {
+t('rappels de pharmacie une semaine avant la fin', function () {
   var data = L.emptyData();
   data.pharmacy.push({ id: 'a', name: 'p', ts: day(-10), rx: 'monthly', items: [] });
   data.pharmacy.push({ id: 'b', name: 'p', ts: day(-10), rx: 'quarterly', items: [] });
   data.pharmacy.push({ id: 'c', name: 'p', ts: day(-40), rx: 'monthly', items: [] });
   var r = L.pharmacyReminders(data, now);
   assert.strictEqual(r.length, 2);
-  assert.strictEqual(L.ymd(r[0].day), L.ymd(day(11)));
-  assert.strictEqual(r[0].daysLeft, 11);
-  assert.strictEqual(L.ymd(r[1].day), L.ymd(day(70)));
-  assert.strictEqual(r[1].daysLeft, 70);
+  /* passage le 2 octobre : mensuelle jusqu'au 2 novembre -> rappel le 26 octobre ; trimestrielle jusqu'au 2 janvier -> rappel le 26 décembre */
+  assert.strictEqual(L.ymd(r[0].day), L.ymd(day(14)));
+  assert.strictEqual(r[0].daysLeft, 14);
+  assert.strictEqual(L.ymd(r[1].day), L.ymd(day(75)));
+  assert.strictEqual(r[1].daysLeft, 75);
   data.pharmacy.push({ id: 'd', name: 'p', ts: day(-30), rx: 'monthly', items: [] });
   data.pharmacy = data.pharmacy.filter(function (x) { return x.id !== 'a'; });
   var due = L.pharmacyReminders(data, now).filter(function (x) { return x.rx === 'monthly'; })[0];
@@ -318,7 +319,7 @@ t('rappels multiples, prise faite et délivrance hebdomadaire', function () {
   assert(u2.length === 2 && u2[0].past && !u2[1].past);
   var p = L.emptyData();
   p.pharmacy.push({ id: 'w', name: 'p', ts: day(-2), rx: 'weekly', items: [] });
-  assert.strictEqual(L.pharmacyReminders(p, now)[0].daysLeft, 5);
+  assert.strictEqual(L.pharmacyReminders(p, now)[0].daysLeft, 4); /* la veille de la délivrance suivante */
   assert.strictEqual(L.guessRx('délivrance hebdo'), 'weekly');
 });
 
@@ -539,6 +540,42 @@ t('sauvegarde en plusieurs parties : rien ne se perd', function () {
   });
   assert.strictEqual(M.symptoms.length, 300); assert.strictEqual(M.taken.length, 200); assert.strictEqual(M.drugs.length, 1);
   assert(/"slots"/.test(parts[0]) && /07:45/.test(parts[0]));
+});
+
+t('délivrance : mensuelle, trimestrielle et « Autre »', function () {
+  assert.strictEqual(L.rxInfo({ rx: 'monthly' }).days, 21);
+  assert.strictEqual(L.rxInfo({ rx: 'quarterly' }).days, 80);
+  var w = L.rxInfo({ rx: 'weekly' });
+  assert.strictEqual(w.days, 7); assert(w.delivery); assert.strictEqual(w.key, 'custom:1week');
+  assert.strictEqual(L.rxInfo({ rx: 'custom', every: { n: 2, unit: 'week' } }).days, 14);
+  var m = L.rxInfo({ rx: 'custom', every: { n: 6, unit: 'month' } });
+  assert(!m.delivery); assert.strictEqual(m.label, 'Ordonnance de 6 mois');
+  assert.strictEqual(L.rxInfo({ rx: 'custom', every: { n: 1, unit: 'year' } }).label, 'Ordonnance de 1 an');
+  /* rappel une semaine avant la fin, pour tous (la veille pour 1 semaine) */
+  var v0 = new Date(2026, 0, 10, 15).getTime();
+  function rem(v) { var d = new Date(L.reminderDay(Object.assign({ ts: v0 }, v))); return d.getMonth() + 1 + '/' + d.getDate(); }
+  assert.strictEqual(rem({ rx: 'monthly' }), '2/3');
+  assert.strictEqual(rem({ rx: 'quarterly' }), '4/3');
+  assert.strictEqual(rem({ rx: 'weekly' }), '1/16');
+  assert.strictEqual(rem({ rx: 'custom', every: { n: 2, unit: 'week' } }), '1/17');
+  assert.strictEqual(rem({ rx: 'custom', every: { n: 6, unit: 'month' } }), '7/3');
+  assert.strictEqual(rem({ rx: 'custom', every: { n: 1, unit: 'year' } }), '1/3');
+  /* un ancien passage « hebdomadaire » et un « Autre : 1 semaine » = même rappel */
+  var r = L.pharmacyReminders({ pharmacy: [{ ts: day(-1), rx: 'weekly' }, { ts: day(-5), rx: 'custom', every: { n: 1, unit: 'week' } }] }, now);
+  assert.strictEqual(r.length, 1); assert.strictEqual(r[0].visit.ts, day(-1));
+});
+
+t('prise du coucher', function () {
+  var data = L.emptyData();
+  assert(data.slots.bedtime && data.slots.bedtime.enabled === false);
+  data.slots.bedtime.enabled = true; data.slots.bedtime.notify = true; data.slots.bedtime.time = '22:30';
+  data.drugs.push(L.newDrug({ name: 'Mélatonine', slots: ['bedtime'], steps: [{ until: '', doses: { bedtime: 1 } }] }));
+  assert.strictEqual(L.slotDrugs(data, 'bedtime', now).length, 1);
+  assert(/coucher 1/.test(L.posologyText(data.drugs[0], now)));
+  assert(L.upcomingNotifications(data, now, 1).some(function (n) { return n.extra && n.extra.slot === 'bedtime'; }));
+  /* une ancienne sauvegarde sans prise du coucher reçoit la prise par défaut (désactivée) */
+  var d = L.normalizeImported({ drugs: [], slots: { morning: { time: '07:00' } } });
+  assert(d.slots.bedtime && d.slots.bedtime.enabled === false && d.slots.morning.time === '07:00');
 });
 
 t('causes : symptômes connus des maladies, pourcentages, péremptions', function () {

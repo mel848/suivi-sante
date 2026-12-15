@@ -492,7 +492,7 @@
       return x.name + (x.note ? ' - ' + x.note : '');
     });
     add('passage à la pharmacie', data.pharmacy, function (x) {
-      return (RX[x.rx] || RX.monthly).label + (x.note ? ' - ' + x.note : '');
+      return rxInfo(x).label + (x.note ? ' - ' + x.note : '');
     });
     add('note', data.notes, function (x) {
       return x.name + (x.text ? ' - ' + x.text : '');
@@ -531,18 +531,19 @@
 
   function dayDiff(a, b) { return Math.round((startOfDay(a) - startOfDay(b)) / DAYMS); }
 
-  /* ---------- Prises du jour (matin, midi, soir) ---------- */
+  /* ---------- Prises du jour (matin, midi, soir, coucher) ---------- */
 
-  var SLOT_KEYS = ['morning', 'noon', 'evening'];
-  var SLOT_NAME = { morning: 'Prise du matin', noon: 'Prise du midi', evening: 'Prise du soir' };
-  var SLOT_SHORT = { morning: 'matin', noon: 'midi', evening: 'soir' };
+  var SLOT_KEYS = ['morning', 'noon', 'evening', 'bedtime'];
+  var SLOT_NAME = { morning: 'Prise du matin', noon: 'Prise du midi', evening: 'Prise du soir', bedtime: 'Prise du coucher' };
+  var SLOT_SHORT = { morning: 'matin', noon: 'midi', evening: 'soir', bedtime: 'coucher' };
   var SOUND_IDS = ['carillon', 'doux', 'cloche', 'digital', 'radar'];
 
   function defaultSlots() {
     return {
       morning: { enabled: true, time: '08:00', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false, sticky: true },
       noon: { enabled: false, time: '12:30', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false, sticky: true },
-      evening: { enabled: true, time: '20:30', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false, sticky: true }
+      evening: { enabled: true, time: '20:30', notify: false, mode: 'sound', sound: 'carillon', repeat: 0, hideNames: false, sticky: true },
+      bedtime: { enabled: false, time: '22:30', notify: false, mode: 'sound', sound: 'doux', repeat: 0, hideNames: false, sticky: true }
     };
   }
 
@@ -1147,21 +1148,65 @@
 
   var RX = {
     weekly: { days: 7, label: 'Délivrance hebdomadaire', short: 'Hebdomadaire', renew: 'Prochaine délivrance' },
-    monthly: { days: 21, label: 'Ordonnance mensuelle', short: 'Mensuelle', renew: 'Renouvellement mensuel' },
-    quarterly: { days: 80, label: 'Ordonnance trimestrielle', short: 'Trimestrielle', renew: 'Renouvellement trimestriel' }
+    monthly: { n: 1, unit: 'month', days: 21, label: 'Ordonnance mensuelle', short: 'Mensuelle', renew: 'Renouvellement mensuel' },
+    quarterly: { n: 3, unit: 'month', days: 80, label: 'Ordonnance trimestrielle', short: 'Trimestrielle', renew: 'Renouvellement trimestriel' }
   };
-  var RX_KEYS = ['weekly', 'monthly', 'quarterly'];
+  /* Choix proposés directement ; « Autre » = un nombre de semaines, de mois ou d'années */
+  var RX_KEYS = ['monthly', 'quarterly', 'custom'];
+  var RX_UNITS = { week: ['semaine', 'semaines'], month: ['mois', 'mois'], year: ['an', 'ans'] };
+
+  function cleanRxEvery(e) {
+    var n = Math.round(Number(e && e.n)), u = e && RX_UNITS[e.unit] ? e.unit : 'week';
+    return { n: n >= 1 && n <= 99 ? n : 1, unit: u };
+  }
+
+  /* Tout ce qu'il faut savoir sur le type de délivrance d'un passage
+     (les anciens passages « hebdomadaire » deviennent « Autre : 1 semaine ») */
+  function rxInfo(visit) {
+    var k = visit && visit.rx;
+    if (k === 'weekly') return rxInfo({ rx: 'custom', every: { n: 1, unit: 'week' } });
+    if (k === 'custom') {
+      var e = cleanRxEvery(visit.every), w = RX_UNITS[e.unit][e.n > 1 ? 1 : 0];
+      if (e.unit === 'week') {
+        /* délivrance toutes les N semaines : rappel le jour de la prochaine délivrance */
+        return { key: 'custom:' + e.n + e.unit, every: e, delivery: true, days: e.n * 7,
+          label: e.n === 1 ? 'Délivrance hebdomadaire' : 'Délivrance toutes les ' + e.n + ' semaines',
+          short: e.n + ' ' + w, renew: 'Prochaine délivrance', word: 'Délivrance' };
+      }
+      /* ordonnance de N mois / ans : rappel ~10 jours avant la fin (comme mensuelle et trimestrielle) */
+      var len = e.unit === 'month' ? Math.round(e.n * 30.44) : Math.round(e.n * 365.25);
+      return { key: 'custom:' + e.n + e.unit, every: e, delivery: false, days: Math.max(7, len - 10),
+        label: 'Ordonnance de ' + e.n + ' ' + w, short: e.n + ' ' + w, renew: 'Renouvellement (' + e.n + ' ' + w + ')', word: 'Renouvellement' };
+    }
+    var r = RX[k] || RX.monthly;
+    return { key: RX[k] ? k : 'monthly', every: { n: r.n || 1, unit: r.unit || 'month' }, delivery: false, days: r.days, label: r.label, short: r.short, renew: r.renew, word: 'Renouvellement' };
+  }
 
   /* Type de délivrance deviné à partir d'un texte (« hebdo », « trimestrielle »…) */
   function guessRx(text) {
     var t = normName(text);
-    if (/hebdo|semaine|7 jours/.test(t)) return 'weekly';
+    if (/hebdo|1 semaine|7 jours/.test(t)) return 'weekly';
     if (/trimestr|3 mois|90/.test(t)) return 'quarterly';
     return 'monthly';
   }
 
   function reminderDay(visit) {
-    return addDays(startOfDay(visit.ts), (RX[visit.rx] || RX.monthly).days);
+    /* une semaine avant la fin de la période, pour tous les types ;
+       pour une délivrance d'une seule semaine, la veille (sinon ce serait le jour même du passage) */
+    var end = rxEnd(visit), start = startOfDay(visit.ts);
+    var lead = dayDiff(end, start) <= 7 ? 1 : 7;
+    return addDays(end, -lead);
+  }
+
+  /* Fin de la période couverte par un passage (en vrais mois / années du calendrier) */
+  function rxEnd(visit) {
+    var e = rxInfo(visit).every, start = startOfDay(visit.ts);
+    if (e.unit === 'week') return addDays(start, e.n * 7);
+    var d = new Date(start), months = e.unit === 'year' ? e.n * 12 : e.n, day = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth() + months);
+    var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, last));
+    return d.getTime();
   }
 
   function atTime(dayTs, hhmm) {
@@ -1175,15 +1220,15 @@
   function pharmacyReminders(data, now) {
     var latest = {};
     (data.pharmacy || []).forEach(function (v) {
-      var k = RX[v.rx] ? v.rx : 'monthly';
+      var k = rxInfo(v).key;
       if (!latest[k] || v.ts > latest[k].ts) latest[k] = v;
     });
     var set = data.pharmacySettings || defaultPharmacySettings();
     return Object.keys(latest).map(function (k) {
       var v = latest[k];
-      var day = reminderDay(v);
+      var day = reminderDay(v), info = rxInfo(v);
       return {
-        rx: k, label: RX[k].label, visit: v, day: day,
+        rx: k, info: info, label: info.label, visit: v, day: day,
         ts: atTime(day, set.time), daysLeft: dayDiff(day, now), due: day <= startOfDay(now)
       };
     }).sort(function (a, b) { return a.day - b.day; });
@@ -1218,8 +1263,8 @@
     if (ps.notify) {
       pharmacyReminders(data, now).forEach(function (r) {
         if (r.ts > now) out.push({
-          kind: 'pharmacy', ts: r.ts, title: r.rx === 'weekly' ? 'Délivrance hebdomadaire' : 'Renouvellement d’ordonnance',
-          body: r.rx === 'weekly' ? 'C’est le jour de ta prochaine délivrance hebdomadaire.' : 'Tu peux renouveler ton ' + r.label.toLowerCase() + ' à partir d’aujourd’hui.',
+          kind: 'pharmacy', ts: r.ts, title: r.info.delivery ? r.info.label : 'Renouvellement d’ordonnance',
+          body: r.info.delivery ? 'C’est le jour de ta prochaine délivrance (' + r.info.label.toLowerCase() + ').' : 'Tu peux renouveler ton ' + r.label.toLowerCase() + ' à partir d’aujourd’hui.',
           mode: ps.mode, sound: ps.sound, repeat: 0, repeats: []
         });
       });
@@ -1310,6 +1355,29 @@
         if (best) out.push({ drug: src.d, old: src.old, day: best.e, lot: best.lot, days: Math.round((best.e - startOfDay(now)) / DAYMS) });
       });
     return out.sort(function (a, b) { return a.day - b.day; });
+  }
+
+  /* Évolution des symptômes : nombre de fois noté sur les `range` derniers jours,
+     comparé aux `range` jours d'avant (et intensité moyenne quand elle est notée). */
+  function symptomTrend(data, range, now) {
+    var today = startOfDay(now), from = addDays(today, -(range - 1)), prevFrom = addDays(from, -range), end = addDays(today, 1);
+    var labels = displayNames(data.symptoms || []), m = {};
+    (data.symptoms || []).forEach(function (s) {
+      var k = normName(s.name), ts = Number(s.ts);
+      if (!k || !(ts >= prevFrom && ts < end)) return;
+      var r = m[k] || (m[k] = { key: k, name: labels[k] || s.name, cur: 0, prev: 0, ci: [], pi: [] });
+      var cur = ts >= from;
+      if (cur) r.cur++; else r.prev++;
+      if (s.intensity != null && s.intensity !== '' && isFinite(s.intensity)) (cur ? r.ci : r.pi).push(Number(s.intensity));
+    });
+    function avg(a) { return a.length ? Math.round(a.reduce(function (x, y) { return x + y; }, 0) / a.length * 10) / 10 : null; }
+    var rows = Object.keys(m).map(function (k) {
+      var r = m[k];
+      return { name: r.name, cur: r.cur, prev: r.prev, diff: r.cur - r.prev, curInt: avg(r.ci), prevInt: avg(r.pi) };
+    });
+    var changed = rows.filter(function (r) { return r.diff !== 0; })
+      .sort(function (a, b) { return (b.diff - a.diff) || a.name.localeCompare(b.name); });
+    return { range: range, from: from, prevFrom: prevFrom, rows: changed, same: rows.filter(function (r) { return r.diff === 0; }) };
   }
 
   /* « dans 3 mois », « dans 12 jours », « périmé depuis 5 jours » */
@@ -2027,7 +2095,7 @@
     }
     if (obj.causes && typeof obj.causes === 'object') d.causes = obj.causes;
     if (obj.settings && typeof obj.settings === 'object') {
-      ['windowHours', 'model', 'ambiance', 'futureEntries', 'confirmPlanned', 'ringVibrate', 'ringSilent'].forEach(function (k) {
+      ['windowHours', 'model', 'ambiance', 'futureEntries', 'confirmPlanned', 'ringVibrate', 'ringSilent', 'hiddenSuggest'].forEach(function (k) {
         if (obj.settings[k] !== undefined && obj.settings[k] !== null) d.settings[k] = obj.settings[k];
       });
     }
@@ -2074,6 +2142,7 @@
     archiveDrug: archiveDrug,
     expiryOverview: expiryOverview,
     untilText: untilText,
+    symptomTrend: symptomTrend,
     knownDiseaseSymptom: knownDiseaseSymptom,
     plannedNotice: plannedNotice,
     plannedDue: plannedDue,
@@ -2161,6 +2230,10 @@
     slotRepeats: slotRepeats,
     delayText: delayText,
     RX_KEYS: RX_KEYS,
+    RX_UNITS: RX_UNITS,
+    rxInfo: rxInfo,
+    rxEnd: rxEnd,
+    cleanRxEvery: cleanRxEvery,
     guessRx: guessRx,
     stockInfo: stockInfo,
     dosesText: dosesText,
